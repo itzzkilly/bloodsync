@@ -7,7 +7,9 @@ session_start();
 // would be bounced to a dashboard they're not authorized to view.
 if (isset($_SESSION['username'])) {
     $role = $_SESSION['role'] ?? '';
-    if ($role === 'hospital') {
+    if ($role === 'prc_admin') {
+        header("Location: dashboards/prc_admin.php");
+    } elseif ($role === 'hospital') {
         header("Location: dashboards/hospital.php");
     } elseif ($role === 'chapter' && strtolower($_SESSION['username']) === 'guimaras') {
         header("Location: dashboards/guimaras.php");

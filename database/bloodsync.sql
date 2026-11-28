@@ -313,6 +313,12 @@ CREATE TABLE `chapters` (
   `email` varchar(100) NOT NULL,
   `password` varchar(255) NOT NULL,
   `contact_number` varchar(20) DEFAULT NULL,
+  `location_type` enum('Province','City') DEFAULT NULL,
+  `location_name` varchar(100) DEFAULT NULL,
+  `region_code` varchar(10) DEFAULT NULL,
+  `province_code` varchar(10) DEFAULT NULL,
+  `citymun_code` varchar(10) DEFAULT NULL,
+  `barangay_code` varchar(10) DEFAULT NULL,
   `address` text DEFAULT NULL,
   `profile_pic` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -322,10 +328,10 @@ CREATE TABLE `chapters` (
 -- Dumping data for table `chapters`
 --
 
-INSERT INTO `chapters` (`id`, `username`, `chapter_name`, `email`, `password`, `contact_number`, `address`, `profile_pic`, `created_at`) VALUES
-(1, 'guimaras', 'Guimaras Chapter', 'guimaras@bloodsync.local', '$2y$10$ywMcipsP3Rb11wS2F.kMuef7Q1SEj.miEFbJuMKJ0/99GkaxTimui', NULL, NULL, NULL, '2026-09-22 02:30:42'),
-(2, 'iloilo', 'Iloilo Chapter', 'iloilo@bloodsync.local', 'il123', NULL, NULL, NULL, '2026-09-22 02:30:42'),
-(3, 'bacolod', 'Bacolod City', 'magallaneskilly@gmail.com', '$2y$10$IFEtGkTR6d048ZmuVfikOOJWF7RXEAmr76GTTHv07zm.xym/3Cb4i', '09155365929', NULL, NULL, '2026-11-09 13:41:39');
+INSERT INTO `chapters` (`id`, `username`, `chapter_name`, `email`, `password`, `contact_number`, `location_type`, `location_name`, `region_code`, `province_code`, `citymun_code`, `barangay_code`, `address`, `profile_pic`, `created_at`) VALUES
+(1, 'guimaras', 'Guimaras Chapter', 'guimaras@bloodsync.local', '$2y$10$ywMcipsP3Rb11wS2F.kMuef7Q1SEj.miEFbJuMKJ0/99GkaxTimui', NULL, 'Province', 'GUIMARAS', '06', '0679', NULL, NULL, NULL, NULL, '2026-09-22 02:30:42'),
+(2, 'iloilo', 'Iloilo Chapter', 'iloilo@bloodsync.local', 'il123', NULL, 'City', 'ILOILO CITY (Capital)', '06', '0630', '063022', NULL, NULL, NULL, '2026-09-22 02:30:42'),
+(3, 'bacolod', 'Bacolod City', 'magallaneskilly@gmail.com', '$2y$10$IFEtGkTR6d048ZmuVfikOOJWF7RXEAmr76GTTHv07zm.xym/3Cb4i', '09155365929', 'City', 'BACOLOD CITY', '06', '0645', '064501', NULL, NULL, NULL, '2026-11-09 13:41:39');
 
 -- --------------------------------------------------------
 
@@ -560,6 +566,10 @@ CREATE TABLE `donors` (
   `perm_brgy` varchar(100) DEFAULT NULL,
   `perm_town` varchar(100) DEFAULT NULL,
   `perm_province` varchar(100) DEFAULT NULL,
+  `region_code` varchar(10) DEFAULT NULL,
+  `province_code` varchar(10) DEFAULT NULL,
+  `citymun_code` varchar(10) DEFAULT NULL,
+  `barangay_code` varchar(10) DEFAULT NULL,
   `perm_zip` varchar(10) DEFAULT NULL,
   `office_address` varchar(255) DEFAULT NULL,
   `nationality` varchar(50) DEFAULT NULL,
@@ -680,6 +690,10 @@ CREATE TABLE `hospital_patient_requests` (
   `component` varchar(100) NOT NULL DEFAULT 'Whole Blood',
   `municipality` varchar(150) NOT NULL,
   `barangay` varchar(150) NOT NULL DEFAULT '',
+  `region_code` varchar(10) DEFAULT NULL,
+  `province_code` varchar(10) DEFAULT NULL,
+  `citymun_code` varchar(10) DEFAULT NULL,
+  `barangay_code` varchar(10) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -744,6 +758,24 @@ INSERT INTO `notifications` (`id`, `recipient_type`, `recipient_id`, `recipient_
 (54, 'donor', NULL, 'liza', 'Blood Donation Drive Scheduled', 'Dugong Bombo is scheduled for Nov 15, 2026 9:30 AM at ISATU. Sign in to book a slot.', 'info', 0, '2026-11-14 15:16:37'),
 (55, 'donor', NULL, 'Killy', 'Urgent Blood Appeal', 'Urgent appeal: your chapter has 0 available unit(s) of type AB+, below its 10-unit low-stock level. Please check your donor dashboard for upcoming donation drives.', 'alert', 1, '2026-11-14 15:16:56'),
 (56, 'donor', NULL, 'liza', 'Urgent Blood Appeal', 'Urgent appeal: your chapter has 1 available unit(s) of type O-, below its 10-unit low-stock level. Please check your donor dashboard for upcoming donation drives.', 'alert', 0, '2026-11-14 15:16:56');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `prc_admins`
+--
+
+CREATE TABLE `prc_admins` (
+  `id` int(11) NOT NULL,
+  `username` varchar(50) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `email` varchar(150) NOT NULL,
+  `profile_pic` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+INSERT INTO `prc_admins` (`id`, `username`, `password`, `email`, `profile_pic`, `created_at`) VALUES
+(1, 'prc_admin', '$2y$10$wrESa1PiHKb8Rqk5MYZbT.VkMlroP0NS6Tx.3MBEBj6.pJl8xlvaO', 'prc_admin@bloodsync.local', NULL, '2026-11-28 16:18:43');
 
 -- --------------------------------------------------------
 
@@ -960,6 +992,14 @@ ALTER TABLE `notifications`
   ADD PRIMARY KEY (`id`);
 
 --
+-- Indexes for table `prc_admins`
+--
+ALTER TABLE `prc_admins`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_prc_admin_username` (`username`),
+  ADD UNIQUE KEY `uq_prc_admin_email` (`email`);
+
+--
 -- Indexes for table `password_resets`
 --
 ALTER TABLE `password_resets`
@@ -1104,6 +1144,12 @@ ALTER TABLE `hospital_patient_requests`
 --
 ALTER TABLE `notifications`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=57;
+
+--
+-- AUTO_INCREMENT for table `prc_admins`
+--
+ALTER TABLE `prc_admins`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT for table `password_resets`

@@ -15,7 +15,8 @@ if (!isset($_SESSION['profile_pic']) && !empty($_SESSION['username'])) {
     $table_map = [
         'chapter'  => 'chapters',
         'hospital' => 'hospitals',
-        'donor'    => 'donors'
+        'donor'    => 'donors',
+        'prc_admin' => 'prc_admins'
     ];
     $target_table = $table_map[$user_role] ?? 'donors';
 
@@ -50,7 +51,9 @@ if ($project_root && $caller_dir) {
 // with guimaras.php's stricter access check, would send them straight
 // into an "Unauthorized access" bounce. Route by the specific account.
 $home_link = $base_path . 'dashboards/donor.php'; // Default
-if ($user_role === 'chapter') {
+if ($user_role === 'prc_admin') {
+    $home_link = $base_path . 'dashboards/prc_admin.php';
+} elseif ($user_role === 'chapter') {
     $home_link = (strtolower($_SESSION['username'] ?? '') === 'guimaras')
         ? $base_path . 'dashboards/guimaras.php'
         : $base_path . 'dashboards/iloilo.php';
@@ -89,7 +92,8 @@ if ($user_role === 'chapter') {
 $role_labels = [
     'chapter'  => $chapter_sidebar_name,
     'hospital' => 'Partner Hospital',
-    'donor'    => 'Registered Donor'
+    'donor'    => 'Registered Donor',
+    'prc_admin' => 'PRC Administrator'
 ];
 $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
 ?>
@@ -256,7 +260,13 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
                 Dashboard
             </a>
 
-            <?php if ($user_role === 'chapter'): ?>
+            <?php if ($user_role === 'prc_admin'): ?>
+                <a href="<?php echo $base_path; ?>dashboards/prc_admin.php" style="<?php echo $is_active_nav($base_path . 'dashboards/prc_admin.php') ? $nav_item_active_style : $nav_item_style; ?>">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b0000" stroke-width="2"><circle cx="12" cy="7" r="4"></circle><path d="M5 21v-2a7 7 0 0 1 14 0v2"></path></svg>
+                    Manage Chapters
+                </a>
+
+            <?php elseif ($user_role === 'chapter'): ?>
 
                 <a href="<?php echo $base_path; ?>dashboards/manage_inventory.php" style="<?php echo $is_active_nav($base_path . 'dashboards/manage_inventory.php') ? $nav_item_active_style : $nav_item_style; ?>">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b0000" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>

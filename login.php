@@ -14,6 +14,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $username = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
 
+    // Philippine Red Cross administrator
+    try {
+        $adminStmt = $pdo->prepare("SELECT * FROM prc_admins WHERE username = ?");
+        $adminStmt->execute([$username]);
+        $admin = $adminStmt->fetch();
+
+        if ($admin && (password_verify($password, $admin['password']) || $password === $admin['password'])) {
+            $_SESSION['username'] = $admin['username'];
+            $_SESSION['role'] = 'prc_admin';
+            $_SESSION['admin_id'] = (int)$admin['id'];
+            $_SESSION['profile_pic'] = $admin['profile_pic'] ?: '';
+            header("Location: dashboards/prc_admin.php");
+            exit();
+        }
+    } catch (PDOException $e) {
+        // The migration may not have been applied yet.
+    }
+
     // Load the chapter record before considering fixed legacy credentials.
     // Otherwise a reset chapter password would still be bypassed by the
     // hard-coded fallback password.

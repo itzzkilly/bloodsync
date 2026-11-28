@@ -183,6 +183,16 @@ if (!function_exists('bloodsync_create_hospital_patient_request')) {
         if (!isset($request_columns['room_number'])) {
             $pdo->exec("ALTER TABLE hospital_patient_requests ADD COLUMN room_number VARCHAR(100) NOT NULL DEFAULT '' AFTER patient_number");
         }
+        foreach ([
+            'region_code' => 'VARCHAR(10) NULL AFTER barangay',
+            'province_code' => 'VARCHAR(10) NULL AFTER region_code',
+            'citymun_code' => 'VARCHAR(10) NULL AFTER province_code',
+            'barangay_code' => 'VARCHAR(10) NULL AFTER citymun_code'
+        ] as $columnName => $definition) {
+            if (!isset($request_columns[$columnName])) {
+                $pdo->exec("ALTER TABLE hospital_patient_requests ADD COLUMN {$columnName} {$definition}");
+            }
+        }
 
         $columns = [];
         foreach ($pdo->query('SHOW COLUMNS FROM blood_units') as $column) {
@@ -201,7 +211,7 @@ if (!function_exists('bloodsync_create_hospital_patient_request')) {
         }
     }
 
-    function bloodsync_create_hospital_patient_request(PDO $pdo, $hospital_id, $patient_name, $blood_type, $quantity, $municipality, $barangay = '', $component = 'Whole Blood', $patient_number = '', $room_number = '') {
+    function bloodsync_create_hospital_patient_request(PDO $pdo, $hospital_id, $patient_name, $blood_type, $quantity, $municipality, $barangay = '', $component = 'Whole Blood', $patient_number = '', $room_number = '', array $addressCodes = []) {
         $blood_types = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
         if (!is_string($patient_name) || !is_string($municipality) || !is_string($barangay) || !is_string($blood_type)) {
             throw new InvalidArgumentException('Enter a patient name, valid blood type, positive quantity, municipality, and barangay.');
@@ -218,8 +228,15 @@ if (!function_exists('bloodsync_create_hospital_patient_request')) {
         }
 
         bloodsync_ensure_hospital_patient_request_schema($pdo);
-        $stmt = $pdo->prepare("INSERT INTO hospital_patient_requests (hospital_id, patient_name, patient_number, room_number, blood_type, quantity, component, municipality, barangay) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([(int)$hospital_id, $patient_name, $patient_number, $room_number, $blood_type, $quantity, $component, $municipality, $barangay]);
+        $hasAddressCodes = isset($addressCodes['region_code'], $addressCodes['province_code'], $addressCodes['citymun_code'], $addressCodes['barangay_code']);
+        if ($hasAddressCodes) {
+            $stmt = $pdo->prepare("INSERT INTO hospital_patient_requests (hospital_id, patient_name, patient_number, room_number, blood_type, quantity, component, municipality, barangay, region_code, province_code, citymun_code, barangay_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([(int)$hospital_id, $patient_name, $patient_number, $room_number, $blood_type, $quantity, $component, $municipality, $barangay,
+                trim((string)$addressCodes['region_code']), trim((string)$addressCodes['province_code']), trim((string)$addressCodes['citymun_code']), trim((string)$addressCodes['barangay_code'])]);
+        } else {
+            $stmt = $pdo->prepare("INSERT INTO hospital_patient_requests (hospital_id, patient_name, patient_number, room_number, blood_type, quantity, component, municipality, barangay) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([(int)$hospital_id, $patient_name, $patient_number, $room_number, $blood_type, $quantity, $component, $municipality, $barangay]);
+        }
         return (int)$pdo->lastInsertId();
     }
 }

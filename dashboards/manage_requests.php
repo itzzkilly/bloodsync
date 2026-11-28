@@ -13,6 +13,7 @@ require_once "../includes/blood_request_helpers.php";
 require_once "../includes/blood_unit_helpers.php";
 require_once "../includes/guimaras_locations.php";
 require_once "../includes/critical_stock_helpers.php";
+require_once "../includes/address_helpers.php";
 bloodsync_ensure_blood_request_approval_schema($pdo);
 bloodsync_ensure_critical_stock_schema($pdo);
 
@@ -90,17 +91,28 @@ if ($user_role === 'hospital') {
             }
         } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_patient_request') {
             try {
+                $addressCodes = [
+                    'region_code' => trim($_POST['region_code'] ?? ''),
+                    'province_code' => trim($_POST['province_code'] ?? ''),
+                    'citymun_code' => trim($_POST['citymun_code'] ?? ''),
+                    'barangay_code' => trim($_POST['barangay_code'] ?? ''),
+                ];
+                $addressValidation = bloodsync_validate_address($addressCodes);
+                if (!$addressValidation['valid']) {
+                    throw new InvalidArgumentException($addressValidation['error']);
+                }
                 bloodsync_create_hospital_patient_request(
                     $pdo,
                     $hospital_id,
                     $_POST['patient_name'] ?? '',
                     $_POST['blood_type'] ?? '',
                     $_POST['quantity'] ?? 0,
-                    $_POST['municipality'] ?? '',
-                    $_POST['barangay'] ?? '',
+                    $addressValidation['citymun_name'],
+                    $addressValidation['barangay_name'],
                     $_POST['component'] ?? 'Whole Blood',
                     $_POST['patient_number'] ?? '',
-                    $_POST['room_number'] ?? ''
+                    $_POST['room_number'] ?? '',
+                    $addressCodes
                 );
                 header("Location: manage_requests.php?patient_request=1");
                 exit();
@@ -317,49 +329,29 @@ if ($user_role === 'hospital') {
                         <?php foreach (bloodsync_request_components() as $component_option): ?><option value="<?php echo htmlspecialchars($component_option); ?>"><?php echo htmlspecialchars($component_option); ?></option><?php endforeach; ?>
                     </select>
                 </label>
-                <?php if ($uses_guimaras_addresses): ?>
-                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Municipality
-                    <select name="municipality" id="patientMunicipalitySelect" required style="display:block; width:100%; margin-top:4px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
-                        <option value="">— Select Municipality —</option>
-                        <?php foreach (array_keys($guimaras_barangays) as $municipality): ?><option value="<?php echo htmlspecialchars($municipality); ?>"><?php echo htmlspecialchars($municipality); ?></option><?php endforeach; ?>
-                    </select>
+                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Region
+                    <select id="patientRegion" name="region_code" required style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Region</option></select>
+                </label>
+                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Province
+                    <select id="patientProvince" name="province_code" required disabled style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Region First</option></select>
+                </label>
+                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">City / Municipality
+                    <select id="patientCityMun" name="citymun_code" required disabled style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Province First</option></select>
                 </label>
                 <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Barangay
-                    <select name="barangay" id="patientBarangaySelect" required disabled style="display:block; width:100%; margin-top:4px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
-                        <option value="">— Select Municipality First —</option>
-                    </select>
+                    <select id="patientBarangay" name="barangay_code" required disabled style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select City/Municipality First</option></select>
                 </label>
-                <?php else: ?>
-                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Municipality
-                    <input type="text" name="municipality" list="previousPatientMunicipalities" maxlength="150" required style="display:block; width:100%; margin-top:4px; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
-                    <datalist id="previousPatientMunicipalities"><?php foreach ($previous_municipalities as $municipality): ?><option value="<?php echo htmlspecialchars($municipality); ?>"><?php endforeach; ?></datalist>
-                </label>
-                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Barangay
-                    <input type="text" name="barangay" list="previousPatientBarangays" maxlength="150" required style="display:block; width:100%; margin-top:4px; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
-                    <datalist id="previousPatientBarangays"><?php foreach ($previous_barangays as $barangay): ?><option value="<?php echo htmlspecialchars($barangay); ?>"><?php endforeach; ?></datalist>
-                </label>
-                <?php endif; ?>
                 <button type="submit" style="background:#8b0000; color:#fff; border:0; padding:9px 18px; border-radius:6px; font-weight:700; cursor:pointer;">Save patient request</button>
             </form>
         </div>
 
+        <script src="../assets/js/address_dropdowns.js"></script>
         <script>
-        <?php if ($uses_guimaras_addresses): ?>
-        const patientBarangays = <?php echo json_encode($guimaras_barangays, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
-        const patientMunicipalitySelect = document.getElementById('patientMunicipalitySelect');
-        const patientBarangaySelect = document.getElementById('patientBarangaySelect');
-        patientMunicipalitySelect.addEventListener('change', function () {
-            const barangays = patientBarangays[this.value] || [];
-            patientBarangaySelect.innerHTML = '<option value="">— Select Barangay —</option>';
-            barangays.forEach(function (barangay) {
-                const option = document.createElement('option');
-                option.value = barangay;
-                option.textContent = barangay;
-                patientBarangaySelect.appendChild(option);
-            });
-            patientBarangaySelect.disabled = barangays.length === 0;
+        window.BloodSyncAddressBase = '../address/';
+        initBloodSyncAddressDropdowns('patient').catch(function (error) {
+            console.error(error);
+            alert('Philippine address data could not be loaded.');
         });
-        <?php endif; ?>
 
         const deliveredTransfusionUnits = <?php echo json_encode($delivered_units, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         document.addEventListener('DOMContentLoaded', function () {

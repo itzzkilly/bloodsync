@@ -19,7 +19,7 @@ $blood_types = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 $success_msg = "";
 $error_msg   = "";
 $chapter_error = "";
-$can_add_chapter = strtolower($username) === 'guimaras';
+$can_add_chapter = false;
 if (empty($_SESSION['chapter_form_token'])) {
     $_SESSION['chapter_form_token'] = bin2hex(random_bytes(32));
 }
@@ -41,50 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'add_chapter') {
-            if (!$can_add_chapter) {
-                $chapter_error = "Only the Guimaras chapter can add a new chapter.";
-            } else {
-                $chapter_name = trim($_POST['chapter_name'] ?? '');
-                $chapter_username = trim($_POST['chapter_username'] ?? '');
-                $chapter_email = trim($_POST['chapter_email'] ?? '');
-                $chapter_contact = trim($_POST['contact_number'] ?? '');
-                $chapter_password = $_POST['password'] ?? '';
-                $submitted_token = $_POST['csrf_token'] ?? '';
-
-                if (!is_string($submitted_token) || !hash_equals($_SESSION['chapter_form_token'], $submitted_token)) {
-                    $chapter_error = "Your session validation failed. Please reload the page and try again.";
-                } elseif ($chapter_name === '' || strlen($chapter_name) > 100 ||
-                    !preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $chapter_username) ||
-                    !filter_var($chapter_email, FILTER_VALIDATE_EMAIL) || strlen($chapter_email) > 100 ||
-                    strlen($chapter_contact) > 20 || strlen($chapter_password) < 8) {
-                    $chapter_error = "Enter a chapter name, a username (3–50 letters, numbers, dots, underscores or hyphens), a valid email, and a password of at least 8 characters.";
-                } else {
-                    $username_exists = false;
-                    foreach (['chapters', 'hospitals', 'donors'] as $account_table) {
-                        $check = $pdo->prepare("SELECT COUNT(*) FROM {$account_table} WHERE LOWER(username) = LOWER(?)");
-                        $check->execute([$chapter_username]);
-                        if ((int)$check->fetchColumn() > 0) {
-                            $username_exists = true;
-                            break;
-                        }
-                    }
-
-                    if ($username_exists) {
-                        $chapter_error = "That username is already in use. Please choose another.";
-                    } else {
-                        $stmt = $pdo->prepare("INSERT INTO chapters (username, chapter_name, email, password, contact_number) VALUES (?, ?, ?, ?, ?)");
-                        $stmt->execute([
-                            $chapter_username,
-                            $chapter_name,
-                            $chapter_email,
-                            password_hash($chapter_password, PASSWORD_DEFAULT),
-                            $chapter_contact !== '' ? $chapter_contact : null
-                        ]);
-                        header("Location: chapter_requests.php?chapter_added=1");
-                        exit();
-                    }
-                }
-            }
+            $chapter_error = "Only the Philippine Red Cross administrator can add, edit, or delete chapters.";
         } elseif ($action === 'submit_chapter_request') {
             $target_input = trim($_POST['fulfilling_chapter_id'] ?? '');
             $b_type       = $_POST['blood_type'] ?? '';

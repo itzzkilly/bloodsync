@@ -13,6 +13,7 @@ require_once "../includes/donor_helpers.php";
 require_once "../includes/blood_request_helpers.php";
 require_once "../includes/blood_unit_helpers.php";
 require_once "../includes/donation_approval_helpers.php";
+require_once "../includes/address_helpers.php";
 bloodsync_ensure_donation_approval_schema($pdo);
 bloodsync_ensure_serial_number_schema($pdo);
 
@@ -331,13 +332,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_add_donor'])) 
 
     // 4. Permanent Address
     $no_street          = trim($_POST['no_street'] ?? '');
-    $barangay           = trim($_POST['barangay'] ?? '');
-    $town_municipality  = trim($_POST['town_municipality'] ?? '');
-    $province_selection = trim($_POST['province_city'] ?? '');
-    $manual_address     = !$is_guimaras_chapter || $province_selection === 'Other';
-    $province_city      = $is_guimaras_chapter && $province_selection === 'Other'
-        ? trim($_POST['other_province'] ?? '')
-        : $province_selection;
+    $address_codes = [
+        'region_code' => trim($_POST['region_code'] ?? ''),
+        'province_code' => trim($_POST['province_code'] ?? ''),
+        'citymun_code' => trim($_POST['citymun_code'] ?? ''),
+        'barangay_code' => trim($_POST['barangay_code'] ?? ''),
+    ];
+    $address_validation = bloodsync_validate_address($address_codes);
+    $barangay = $address_validation['valid'] ? $address_validation['barangay_name'] : '';
+    $town_municipality = $address_validation['valid'] ? $address_validation['citymun_name'] : '';
+    $province_city = $address_validation['valid'] ? $address_validation['province_name'] : '';
     $zip_code           = trim($_POST['zip_code'] ?? '');
     $office_address     = trim($_POST['office_address'] ?? '');
 
@@ -352,16 +356,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_add_donor'])) 
         $error = "Username, password, surname, and first name are required.";
     } elseif (strlen($password) < 6) {
         $error = "The donor password must be at least 6 characters.";
-    } elseif ($is_guimaras_chapter && !in_array($province_selection, ['Guimaras', 'Other'], true)) {
-        $error = "Please select a valid province.";
-    } elseif ($is_guimaras_chapter && $province_selection === 'Guimaras' && (!isset($guimaras_barangays[$town_municipality]) || !in_array($barangay, $guimaras_barangays[$town_municipality], true))) {
-        $error = "Please select a valid Guimaras municipality and barangay.";
-    } elseif ($manual_address && ($province_city === '' || $town_municipality === '' || $barangay === '')) {
-        $error = "Please provide the province, municipality, and barangay.";
-    } elseif ($manual_address &&
-        (strlen($province_city) > 100 || strlen($town_municipality) > 100 || strlen($barangay) > 100 ||
-        !preg_match("/^[\p{L}0-9 .'-]+$/u", $province_city) || !preg_match("/^[\p{L}0-9 .'-]+$/u", $town_municipality) || !preg_match("/^[\p{L}0-9 .'-]+$/u", $barangay))) {
-        $error = "Province, municipality, and barangay may only contain letters, numbers, spaces, periods, apostrophes, and hyphens.";
+    } elseif (!$address_validation['valid']) {
+        $error = $address_validation['error'];
     } else {
         try {
             $duplicate_stmt = $pdo->prepare("SELECT username FROM donors WHERE username = ? LIMIT 1");
@@ -377,13 +373,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_add_donor'])) 
                     username, password, full_name, surname, first_name, middle_name, birthdate, civil_status, sex, nationality, religion, education, occupation,
                     contact_number, telephone_number, mobile_number, email,
                     perm_no_street, perm_brgy, perm_town, perm_province, perm_zip, office_address,
+                    region_code, province_code, citymun_code, barangay_code,
                     id_type, id_number, prc_blood_donor_number, blood_type, chapter_id, status, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Eligible', NOW())");
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Eligible', NOW())");
 
                 $stmt->execute([
                     $username, $hashed_password, $full_name, $surname, $first_name, $middle_name, $birthdate ?: null, $civil_status, $sex, $nationality, $religion, $education, $occupation,
                     $contact_number, $telephone_number, $mobile_number, $email_address,
                     $no_street, $barangay, $town_municipality, $province_city, $zip_code, $office_address,
+                    $address_codes['region_code'], $address_codes['province_code'], $address_codes['citymun_code'], $address_codes['barangay_code'],
                     $id_type, $id_number, $prc_donor_number ?: null, $blood_type, $chapter_id
                 ]);
 
@@ -1152,18 +1150,10 @@ document.getElementById('donorPasswordVerificationModal').style.display = 'flex'
             <div class="modal-section-title">PERMANENT ADDRESS</div>
             <div class="form-grid-6">
                 <div class="form-group"><label>NO. / STREET</label><input type="text" name="no_street" <?php if (!$is_guimaras_chapter): ?>list="previousStreetAddresses"<?php endif; ?>><datalist id="previousStreetAddresses"><?php foreach ($address_suggestions['street'] as $address): ?><option value="<?php echo htmlspecialchars($address); ?>"><?php endforeach; ?></datalist></div>
-                <?php if ($is_guimaras_chapter): ?>
-                <div class="form-group"><label>PROVINCE / CITY</label><select name="province_city" id="provinceSelect" required><option value="Guimaras">Guimaras</option><option value="Other">Other Philippine Provinces</option></select></div>
-                <div class="form-group" id="otherProvinceGroup" style="display:none;"><label>PROVINCE NAME</label><input type="text" name="other_province" id="otherProvince" maxlength="100" disabled></div>
-                <div class="form-group" id="guimarasMunicipalityGroup"><label>MUNICIPALITY</label><select name="town_municipality" id="municipalitySelect" required><option value="">— Select Municipality —</option><?php foreach (array_keys($guimaras_barangays) as $municipality): ?><option value="<?php echo htmlspecialchars($municipality); ?>"><?php echo htmlspecialchars($municipality); ?></option><?php endforeach; ?></select></div>
-                <div class="form-group" id="guimarasBarangayGroup"><label>BARANGAY</label><select name="barangay" id="barangaySelect" required disabled><option value="">— Select Municipality First —</option></select></div>
-                <div class="form-group" id="otherMunicipalityGroup" style="display:none;"><label>MUNICIPALITY</label><input type="text" name="town_municipality" id="otherMunicipality" maxlength="100" disabled></div>
-                <div class="form-group" id="otherBarangayGroup" style="display:none;"><label>BARANGAY</label><input type="text" name="barangay" id="otherBarangay" maxlength="100" disabled></div>
-                <?php else: ?>
-                <div class="form-group"><label>PROVINCE / CITY</label><input type="text" name="province_city" maxlength="100" list="previousProvinceAddresses" required><datalist id="previousProvinceAddresses"><?php foreach ($address_suggestions['province'] as $address): ?><option value="<?php echo htmlspecialchars($address); ?>"><?php endforeach; ?></datalist></div>
-                <div class="form-group"><label>MUNICIPALITY</label><input type="text" name="town_municipality" maxlength="100" list="previousMunicipalityAddresses" required><datalist id="previousMunicipalityAddresses"><?php foreach ($address_suggestions['municipality'] as $address): ?><option value="<?php echo htmlspecialchars($address); ?>"><?php endforeach; ?></datalist></div>
-                <div class="form-group"><label>BARANGAY</label><input type="text" name="barangay" maxlength="100" list="previousBarangayAddresses" required><datalist id="previousBarangayAddresses"><?php foreach ($address_suggestions['barangay'] as $address): ?><option value="<?php echo htmlspecialchars($address); ?>"><?php endforeach; ?></datalist></div>
-                <?php endif; ?>
+                <div class="form-group"><label>REGION</label><select id="donorRegion" name="region_code" required><option value="">Select Region</option></select></div>
+                <div class="form-group"><label>PROVINCE</label><select id="donorProvince" name="province_code" required disabled><option value="">Select Region First</option></select></div>
+                <div class="form-group"><label>CITY / MUNICIPALITY</label><select id="donorCityMun" name="citymun_code" required disabled><option value="">Select Province First</option></select></div>
+                <div class="form-group"><label>BARANGAY</label><select id="donorBarangay" name="barangay_code" required disabled><option value="">Select City/Municipality First</option></select></div>
                 <div class="form-group"><label>ZIP CODE</label><input type="text" name="zip_code"></div>
                 <div class="form-group"><label>OFFICE ADDRESS (IF APPLICABLE)</label><input type="text" name="office_address" <?php if (!$is_guimaras_chapter): ?>list="previousOfficeAddresses"<?php endif; ?>><datalist id="previousOfficeAddresses"><?php foreach ($address_suggestions['office'] as $address): ?><option value="<?php echo htmlspecialchars($address); ?>"><?php endforeach; ?></datalist></div>
             </div>
@@ -1266,15 +1256,13 @@ document.getElementById('donorPasswordVerificationModal').style.display = 'flex'
     </div>
 </div>
 
+<script src="../assets/js/address_dropdowns.js"></script>
 <script>
-<?php if ($is_guimaras_chapter): ?>
-const guimarasBarangays = <?php echo json_encode($guimaras_barangays, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
-const provinceSelect = document.getElementById('provinceSelect');
-const municipalitySelect = document.getElementById('municipalitySelect');
-const barangaySelect = document.getElementById('barangaySelect');
-const otherProvince = document.getElementById('otherProvince');
-const otherMunicipality = document.getElementById('otherMunicipality');
-const otherBarangay = document.getElementById('otherBarangay');
+window.BloodSyncAddressBase = '../address/';
+initBloodSyncAddressDropdowns('donor').catch(function (error) {
+    console.error(error);
+    alert('Philippine address data could not be loaded.');
+});
 
 function filterDonationDonors() {
     const searchTerm = document.getElementById('donorSearchInput').value.trim().toLowerCase();
@@ -1332,40 +1320,6 @@ function selectDonationDonor(donorId, donorName) {
     result.textContent = donorName + ' selected. Click Record Donation to continue.';
 }
 
-function setAddressMode() {
-    const isOther = provinceSelect.value === 'Other';
-    document.getElementById('otherProvinceGroup').style.display = isOther ? 'block' : 'none';
-    document.getElementById('otherMunicipalityGroup').style.display = isOther ? 'block' : 'none';
-    document.getElementById('otherBarangayGroup').style.display = isOther ? 'block' : 'none';
-    document.getElementById('guimarasMunicipalityGroup').style.display = isOther ? 'none' : 'block';
-    document.getElementById('guimarasBarangayGroup').style.display = isOther ? 'none' : 'block';
-
-    otherProvince.disabled = !isOther;
-    otherProvince.required = isOther;
-    otherMunicipality.disabled = !isOther;
-    otherMunicipality.required = isOther;
-    otherBarangay.disabled = !isOther;
-    otherBarangay.required = isOther;
-    municipalitySelect.disabled = isOther;
-    municipalitySelect.required = !isOther;
-    barangaySelect.disabled = isOther || !municipalitySelect.value;
-    barangaySelect.required = !isOther;
-}
-
-municipalitySelect.addEventListener('change', function () {
-    const barangays = guimarasBarangays[this.value] || [];
-    barangaySelect.innerHTML = '<option value="">— Select Barangay —</option>';
-    barangays.forEach(function (barangay) {
-        const option = document.createElement('option');
-        option.value = barangay;
-        option.textContent = barangay;
-        barangaySelect.appendChild(option);
-    });
-    barangaySelect.disabled = barangays.length === 0;
-});
-provinceSelect.addEventListener('change', setAddressMode);
-setAddressMode();
-<?php endif; ?>
 </script>
 
 </main>
