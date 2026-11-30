@@ -785,7 +785,7 @@ INSERT INTO `prc_admins` (`id`, `username`, `password`, `email`, `profile_pic`, 
 
 CREATE TABLE `password_resets` (
   `id` bigint(20) UNSIGNED NOT NULL,
-  `account_type` enum('donor','hospital','chapter') DEFAULT NULL,
+  `account_type` enum('donor','hospital','chapter','prc_admin') DEFAULT NULL,
   `account_id` int(11) DEFAULT NULL,
   `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `ip_address` varchar(45) NOT NULL,

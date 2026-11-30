@@ -71,6 +71,7 @@ if (isset($_SESSION['username'])) {
 
             <button type="submit" class="login-btn">Login</button>
 
+            <a href="forgot_password.php" class="forgot">Forgot your password?</a>
         </form>
     </main>
 </div>

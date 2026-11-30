@@ -15,6 +15,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, openssl, pdo_mysql
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction
+
       - name: Deploy using FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -32,4 +41,3 @@ jobs:
             **/.env
             **/.env.*
             **/*.sql
-            **/config/database.php

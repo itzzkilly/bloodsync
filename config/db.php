@@ -2,10 +2,26 @@
 $philippine_timezone = new DateTimeZone('Asia/Manila');
 date_default_timezone_set($philippine_timezone->getName());
 
-$host = "localhost";
-$user = "root";       // Your DB username
-$pass = "";           // Your DB password
-$dbname = "bloodsync"; // Your DB name
+$host = getenv('BLOODSYNC_DB_HOST') ?: '';
+$user = getenv('BLOODSYNC_DB_USER') ?: '';
+$pass = getenv('BLOODSYNC_DB_PASSWORD') ?: '';
+$dbname = getenv('BLOODSYNC_DB_NAME') ?: '';
+
+$privateDbConfigPath = dirname(__DIR__, 2) . '/bloodsync-db.php';
+if (($host === '' || $user === '' || $dbname === '') && is_readable($privateDbConfigPath)) {
+    $privateDbConfig = require $privateDbConfigPath;
+    $host = $host !== '' ? $host : ($privateDbConfig['host'] ?? 'localhost');
+    $user = $user !== '' ? $user : ($privateDbConfig['username'] ?? '');
+    $pass = $pass !== '' ? $pass : ($privateDbConfig['password'] ?? '');
+    $dbname = $dbname !== '' ? $dbname : ($privateDbConfig['database'] ?? '');
+}
+
+if ($host === '' || $user === '' || $dbname === '') {
+    $host = 'localhost';
+    $user = 'root';
+    $pass = '';
+    $dbname = 'bloodsync';
+}
 
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, [

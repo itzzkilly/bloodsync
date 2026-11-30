@@ -110,6 +110,36 @@ BloodSync is a centralized blood inventory and medical logistics system for the 
    - Database: `bloodsync`
 6. Open `http://localhost/bloodsync/` in a browser.
 
+## Mailjet Password Reset Setup
+
+Composer and PHPMailer are used for password-reset email delivery:
+
+```bash
+C:\xampp\php\php.exe C:\path\to\composer.phar require phpmailer/phpmailer
+```
+
+This project includes its Mailjet SMTP values in `C:\xampp\config\bloodsync-mail.php`, outside the public web root. Keep this file private and never add it to Git.
+
+The configured reset sender is `killy.magallanes@students.isatu.edu.ph`. It must be verified in the Mailjet account. Environment variables can override the private configuration:
+
+- `MAILJET_SMTP_HOST`
+- `MAILJET_SMTP_PORT`
+- `MAILJET_SMTP_ENCRYPTION`
+- `MAILJET_SMTP_USERNAME`
+- `MAILJET_SMTP_PASSWORD`
+- `MAILJET_FROM_EMAIL`
+- `MAILJET_FROM_NAME`
+- `BLOODSYNC_BASE_URL`
+
+The existing `password_resets` table can also support PRC administrators. Apply the following live-database update if it has not already been imported:
+
+```sql
+ALTER TABLE password_resets
+MODIFY account_type ENUM('donor','hospital','chapter','prc_admin') DEFAULT NULL;
+```
+
+The Forgot Password workflow searches account email fields across `prc_admins`, `chapters`, `hospitals`, and `donors`. If an email belongs to multiple accounts, enter the matching username to select the correct account safely. It always returns a generic success response and stores only the SHA-256 hash of the reset token.
+
 ## Critical Stock Monitor
 
 The critical-stock reconciliation job is restricted to CLI execution:
