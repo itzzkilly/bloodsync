@@ -1,0 +1,3 @@
+<FilesMatch "^(bloodsync-db|bloodsync-mail)\.php$">
+    Require all denied
+</FilesMatch>

@@ -21,6 +21,7 @@ if (!function_exists('bloodsync_mail_config')) {
     {
         $privateConfig = [];
         $privatePaths = [
+            dirname(__DIR__) . '/bloodsync-mail.php',
             'C:/xampp/config/bloodsync-mail.php',
             dirname(__DIR__, 2) . '/bloodsync-mail.php',
             dirname(__DIR__, 3) . '/bloodsync-mail.php',

@@ -9,8 +9,9 @@ $dbname = getenv('BLOODSYNC_DB_NAME') ?: '';
 
 if ($host === '' || $user === '' || $dbname === '') {
     $privateDbConfigPaths = [
-        dirname(__DIR__, 3) . '/bloodsync-db.php',
+        dirname(__DIR__) . '/bloodsync-db.php',
         dirname(__DIR__, 2) . '/bloodsync-db.php',
+        dirname(__DIR__, 3) . '/bloodsync-db.php',
     ];
     foreach ($privateDbConfigPaths as $privateDbConfigPath) {
         if (is_readable($privateDbConfigPath)) {
