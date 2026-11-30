@@ -5,6 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . "/../config/db.php";
 require_once __DIR__ . "/date_helpers.php";
+require_once __DIR__ . "/critical_stock_helpers.php";
 
 $page_title   = $page_title ?? "BloodSync Facility";
 $session_user = htmlspecialchars($_SESSION['username'] ?? 'User');
@@ -76,6 +77,61 @@ try {
     $unread_count = (int)$stmt->fetchColumn();
 } catch (PDOException $e) {
     $unread_count = 0;
+}
+
+// Show hospital critical-stock status directly in the header.
+$header_stock_status = null;
+try {
+    bloodsync_ensure_critical_stock_schema($pdo);
+
+    if ($user_role === 'hospital') {
+        $hospital_stmt = $pdo->prepare("SELECT id FROM hospitals WHERE username = ? LIMIT 1");
+        $hospital_stmt->execute([$_SESSION['username'] ?? '']);
+        $header_hospital_id = (int)($hospital_stmt->fetchColumn() ?: 0);
+
+        if ($header_hospital_id > 0) {
+            bloodsync_reconcile_hospital_critical_stock($pdo, $header_hospital_id);
+            $status_stmt = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM critical_stock_alerts
+                WHERE hospital_id = ? AND alert_status IN ('Active', 'Acknowledged')
+            ");
+            $status_stmt->execute([$header_hospital_id]);
+            $header_stock_status = [
+                'count' => (int)$status_stmt->fetchColumn(),
+                'label' => 'critical stock condition',
+                'link' => $base_path . 'dashboards/hospital_buffer_stock.php'
+            ];
+        }
+    } elseif ($user_role === 'chapter') {
+        $chapter_stmt = $pdo->prepare("SELECT id FROM chapters WHERE username = ? LIMIT 1");
+        $chapter_stmt->execute([$_SESSION['username'] ?? '']);
+        $header_chapter_id = (int)($chapter_stmt->fetchColumn() ?: 0);
+
+        if ($header_chapter_id > 0) {
+            $hospital_ids_stmt = $pdo->prepare("SELECT id FROM hospitals WHERE chapter_id = ?");
+            $hospital_ids_stmt->execute([$header_chapter_id]);
+            foreach (array_map('intval', $hospital_ids_stmt->fetchAll(PDO::FETCH_COLUMN)) as $header_hospital_id) {
+                bloodsync_reconcile_hospital_critical_stock($pdo, $header_hospital_id);
+            }
+
+            $status_stmt = $pdo->prepare("
+                SELECT COUNT(DISTINCT hospital_id)
+                FROM critical_stock_alerts
+                WHERE red_cross_chapter_id = ? AND alert_status IN ('Active', 'Acknowledged')
+            ");
+            $status_stmt->execute([$header_chapter_id]);
+            $header_stock_status = [
+                'count' => (int)$status_stmt->fetchColumn(),
+                'label' => 'hospital',
+                'suffix' => 'critical',
+                'link' => $base_path . 'dashboards/critical_stock_alerts.php'
+            ];
+        }
+    }
+} catch (Throwable $e) {
+    error_log('Header critical stock status failed: ' . $e->getMessage());
+    $header_stock_status = null;
 }
 
 // Role-aware sidebar labelling
@@ -150,6 +206,32 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
 
         <!-- Right Group: Navigation & Profile Center -->
         <div class="header-right" style="display: flex; align-items: center; gap: 16px;">
+            <?php if ($header_stock_status): ?>
+                <?php
+                    $header_stock_is_critical = $header_stock_status['count'] > 0;
+                    if (!$header_stock_is_critical) {
+                        $header_stock_text = 'No critical stock';
+                    } elseif (($header_stock_status['suffix'] ?? '') === 'critical') {
+                        $header_stock_text = $header_stock_status['count'] . ' ' . $header_stock_status['label']
+                            . ($header_stock_status['count'] === 1 ? '' : 's') . ' critical';
+                    } else {
+                        $header_stock_text = $header_stock_status['count'] . ' ' . $header_stock_status['label']
+                            . ($header_stock_status['count'] === 1 ? '' : 's');
+                    }
+                ?>
+                <a href="<?php echo htmlspecialchars($header_stock_status['link']); ?>"
+                   aria-label="<?php echo htmlspecialchars($header_stock_text); ?>"
+                   title="View critical stock status"
+                   style="display:flex; align-items:center; gap:7px; min-height:32px; padding:6px 10px; border-radius:999px; text-decoration:none; border:1px solid <?php echo $header_stock_is_critical ? '#fecaca' : '#bbf7d0'; ?>; background:<?php echo $header_stock_is_critical ? '#fef2f2' : '#f0fdf4'; ?>; color:<?php echo $header_stock_is_critical ? '#991b1b' : '#166534'; ?>; font-size:11px; font-weight:800; white-space:nowrap;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path d="M12 3 2 21h20L12 3Z"></path>
+                        <path d="M12 9v4"></path>
+                        <path d="M12 17h.01"></path>
+                    </svg>
+                    <?php echo htmlspecialchars($header_stock_text); ?>
+                </a>
+            <?php endif; ?>
+
             <!-- NOTIFICATION BUTTON -->
             <div class="notification-container" style="position: relative;">
                 <a href="<?php echo $base_path; ?>notifications.php" class="notification-btn" aria-label="Notifications<?php echo $unread_count > 0 ? ', ' . $unread_count . ' unread' : ''; ?>" style="color: #475569; display: flex; align-items: center; padding: 6px;">

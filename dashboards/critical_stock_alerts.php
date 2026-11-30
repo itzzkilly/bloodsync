@@ -21,7 +21,9 @@ $chapter = $chapter_stmt->fetch(PDO::FETCH_ASSOC);
 $chapter_id = (int)($chapter['id'] ?? 0);
 $chapter_name = $chapter['chapter_name'] ?? $username;
 $error_msg = '';
-$success_msg = isset($_GET['acknowledged']) ? 'Alert acknowledged.' : '';
+$success_msg = isset($_GET['acknowledged'])
+    ? 'Alert acknowledged.'
+    : (isset($_GET['resolved']) ? 'Alert resolved because the buffer requirement is now met.' : '');
 $filter_error = '';
 $blood_types = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 $statuses = ['Active', 'Acknowledged', 'Resolved'];
@@ -90,6 +92,60 @@ if ($chapter_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'
                     error_log('Critical stock alert acknowledgement failed: ' . $e->getMessage());
                 }
                 $error_msg = $e instanceof PDOException ? 'Unable to acknowledge the alert. Please try again.' : $e->getMessage();
+            }
+        }
+    }
+}
+
+if ($chapter_id > 0 && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resolve_alert') {
+    $submitted_token = isset($_POST['csrf_token']) && is_string($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($csrf_token, $submitted_token)) {
+        $error_msg = 'Your session expired. Refresh the page and try again.';
+    } else {
+        $alert_id = filter_var($_POST['alert_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($alert_id === false || $alert_id === null) {
+            $error_msg = 'A valid alert is required.';
+        } else {
+            try {
+                $alert_owner_stmt = $pdo->prepare("
+                    SELECT hospital_id, alert_status
+                    FROM critical_stock_alerts
+                    WHERE alert_id = ? AND red_cross_chapter_id = ?
+                    LIMIT 1
+                ");
+                $alert_owner_stmt->execute([$alert_id, $chapter_id]);
+                $alert_owner = $alert_owner_stmt->fetch(PDO::FETCH_ASSOC);
+
+                if (!$alert_owner) {
+                    throw new RuntimeException('The critical stock alert could not be found.');
+                }
+                if ($alert_owner['alert_status'] !== 'Acknowledged') {
+                    throw new RuntimeException('Only acknowledged alerts can be resolved.');
+                }
+
+                bloodsync_reconcile_hospital_critical_stock($pdo, (int)$alert_owner['hospital_id']);
+                $resolved_stmt = $pdo->prepare("
+                    SELECT alert_status
+                    FROM critical_stock_alerts
+                    WHERE alert_id = ? AND red_cross_chapter_id = ?
+                    LIMIT 1
+                ");
+                $resolved_stmt->execute([$alert_id, $chapter_id]);
+                $resolved_status = $resolved_stmt->fetchColumn();
+
+                if ($resolved_status !== 'Resolved') {
+                    throw new RuntimeException('The alert cannot be resolved until the hospital stock meets the configured buffer requirement.');
+                }
+
+                header('Location: critical_stock_alerts.php?resolved=1');
+                exit();
+            } catch (Throwable $e) {
+                if ($e instanceof PDOException) {
+                    error_log('Critical stock alert resolution failed: ' . $e->getMessage());
+                    $error_msg = 'Unable to resolve the alert. Please try again.';
+                } else {
+                    $error_msg = $e->getMessage();
+                }
             }
         }
     }
@@ -202,6 +258,21 @@ include_once "../includes/header.php";
         <div role="alert" style="background:#fff7ed; border-left:4px solid #f59e0b; color:#9a5b00; padding:12px 16px; border-radius:6px; margin-bottom:16px; font-size:13px; font-weight:600;"><?php echo htmlspecialchars($filter_error); ?></div>
     <?php endif; ?>
 
+    <section aria-label="Critical stock status definitions" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:16px;">
+        <div style="background:#fff1f2; border:1px solid #fecaca; border-radius:8px; padding:12px;">
+            <strong style="display:block; color:#991b1b; font-size:12px;">Active</strong>
+            <span style="display:block; color:#64748b; font-size:11px; margin-top:4px;">Stock is below its buffer requirement. Acknowledge to confirm the chapter is handling it.</span>
+        </div>
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px;">
+            <strong style="display:block; color:#1d4ed8; font-size:12px;">Acknowledged</strong>
+            <span style="display:block; color:#64748b; font-size:11px; margin-top:4px;">The chapter reviewed it. Resolve it after replenishment brings stock up to the required level.</span>
+        </div>
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px;">
+            <strong style="display:block; color:#166534; font-size:12px;">Resolved</strong>
+            <span style="display:block; color:#64748b; font-size:11px; margin-top:4px;">Stock meets or exceeds the buffer requirement. This status is applied automatically.</span>
+        </div>
+    </section>
+
     <?php if ($selected_alert): ?>
         <section style="background:#fff; border:1px solid #fecaca; border-left:5px solid #dc2626; border-radius:8px; padding:18px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
@@ -236,6 +307,13 @@ include_once "../includes/header.php";
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token, ENT_QUOTES); ?>">
                     <input type="hidden" name="alert_id" value="<?php echo (int)$selected_alert['alert_id']; ?>">
                     <button type="submit" style="background:#8b0000; color:#fff; border:0; padding:9px 14px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">Acknowledge Alert</button>
+                </form>
+            <?php elseif ($selected_alert['alert_status'] === 'Acknowledged'): ?>
+                <form method="POST" style="margin-top:14px;">
+                    <input type="hidden" name="action" value="resolve_alert">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token, ENT_QUOTES); ?>">
+                    <input type="hidden" name="alert_id" value="<?php echo (int)$selected_alert['alert_id']; ?>">
+                    <button type="submit" style="background:#166534; color:#fff; border:0; padding:9px 14px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">Mark Resolved</button>
                 </form>
             <?php endif; ?>
         </section>
@@ -306,6 +384,13 @@ include_once "../includes/header.php";
                                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token, ENT_QUOTES); ?>">
                                     <input type="hidden" name="alert_id" value="<?php echo (int)$alert['alert_id']; ?>">
                                     <button type="submit" style="background:#8b0000; color:#fff; border:0; padding:6px 9px; border-radius:5px; font-size:10px; font-weight:700; cursor:pointer;">Acknowledge</button>
+                                </form>
+                            <?php elseif ($alert['alert_status'] === 'Acknowledged'): ?>
+                                <form method="POST" style="display:inline;">
+                                    <input type="hidden" name="action" value="resolve_alert">
+                                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token, ENT_QUOTES); ?>">
+                                    <input type="hidden" name="alert_id" value="<?php echo (int)$alert['alert_id']; ?>">
+                                    <button type="submit" style="background:#166534; color:#fff; border:0; padding:6px 9px; border-radius:5px; font-size:10px; font-weight:700; cursor:pointer;">Resolve</button>
                                 </form>
                             <?php endif; ?>
                         </td>

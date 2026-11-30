@@ -62,6 +62,12 @@ BloodSync is a centralized blood inventory and medical logistics system for the 
 
 - Compares hospital current stock with configured buffer-stock minimums.
 - Generates active and acknowledged critical-stock alerts.
+- **Active** alerts indicate stock below the buffer requirement and can be acknowledged by the chapter.
+- **Acknowledged** alerts show that the chapter reviewed the condition and can be resolved after replenishment.
+- **Resolved** alerts indicate the buffer requirement is met and are updated automatically by stock reconciliation.
+- Shows a prominent critical-stock badge in the header for chapter and hospital users.
+- Chapter users can quickly see the number of hospitals with critical stock conditions.
+- Hospital users can quickly see the number of their own critical stock conditions.
 - Includes a scheduled CLI monitor for reconciling hospital critical-stock conditions.
 - Provides weekly and monthly chapter and hospital reports.
 - Reports donated, distributed, remaining, and transfused units.
