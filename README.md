@@ -77,8 +77,8 @@ BloodSync is a centralized blood inventory and medical logistics system for the 
 
 - Separate authentication flows for PRC administrators, chapters, hospitals, and donors.
 - Role and session checks restrict access to authorized portals and actions.
-- Password resets use expiring, single-use tokens.
-- Password-reset requests support Brevo email delivery and basic rate limiting.
+- Password changes are handled through verified role-specific administrator controls.
+- PRC, chapter, and hospital password-management actions require the relevant account verification.
 - Profiles and uploaded files, including avatars and interview sheets, are managed through account settings.
 - Philippine address selections are validated against PSGC-style region, province, city/municipality, and barangay codes.
 
@@ -89,14 +89,12 @@ BloodSync is a centralized blood inventory and medical logistics system for the 
 - HTML and CSS
 - JavaScript
 - PDO database access
-- Brevo transactional email API
 
 ## Requirements
 
 - XAMPP or another PHP and MySQL/MariaDB environment
 - PHP 8.2 or later
 - PDO MySQL extension
-- PHP cURL extension when password-reset email delivery is used
 - A modern web browser
 
 ## Local Setup
@@ -111,13 +109,6 @@ BloodSync is a centralized blood inventory and medical logistics system for the 
    - Password: empty
    - Database: `bloodsync`
 6. Open `http://localhost/bloodsync/` in a browser.
-
-For password-reset emails, configure these environment variables:
-
-- `BREVO_API_KEY`
-- `BLOODSYNC_MAIL_FROM`
-- `BLOODSYNC_BASE_URL`
-- `BLOODSYNC_MAIL_NAME` (optional)
 
 ## Critical Stock Monitor
 
