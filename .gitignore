@@ -2,3 +2,5 @@ vendor/
 composer.phar
 .env
 .env.*
+**/bloodsync-mail.php
+**/bloodsync-db.php

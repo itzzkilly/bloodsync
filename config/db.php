@@ -7,13 +7,21 @@ $user = getenv('BLOODSYNC_DB_USER') ?: '';
 $pass = getenv('BLOODSYNC_DB_PASSWORD') ?: '';
 $dbname = getenv('BLOODSYNC_DB_NAME') ?: '';
 
-$privateDbConfigPath = dirname(__DIR__, 2) . '/bloodsync-db.php';
-if (($host === '' || $user === '' || $dbname === '') && is_readable($privateDbConfigPath)) {
-    $privateDbConfig = require $privateDbConfigPath;
-    $host = $host !== '' ? $host : ($privateDbConfig['host'] ?? 'localhost');
-    $user = $user !== '' ? $user : ($privateDbConfig['username'] ?? '');
-    $pass = $pass !== '' ? $pass : ($privateDbConfig['password'] ?? '');
-    $dbname = $dbname !== '' ? $dbname : ($privateDbConfig['database'] ?? '');
+if ($host === '' || $user === '' || $dbname === '') {
+    $privateDbConfigPaths = [
+        dirname(__DIR__, 3) . '/bloodsync-db.php',
+        dirname(__DIR__, 2) . '/bloodsync-db.php',
+    ];
+    foreach ($privateDbConfigPaths as $privateDbConfigPath) {
+        if (is_readable($privateDbConfigPath)) {
+            $privateDbConfig = require $privateDbConfigPath;
+            $host = $host !== '' ? $host : ($privateDbConfig['host'] ?? 'localhost');
+            $user = $user !== '' ? $user : ($privateDbConfig['username'] ?? '');
+            $pass = $pass !== '' ? $pass : ($privateDbConfig['password'] ?? '');
+            $dbname = $dbname !== '' ? $dbname : ($privateDbConfig['database'] ?? '');
+            break;
+        }
+    }
 }
 
 if ($host === '' || $user === '' || $dbname === '') {
