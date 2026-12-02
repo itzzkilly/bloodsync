@@ -45,15 +45,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $blood_type      = $_POST['blood_type'] ?? '';
             $component       = $_POST['component'] ?? 'Whole Blood';
             $collection_date = $_POST['collection_date'] ?? null;
+            $quantity        = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $expiration_date = bloodsync_expiration_date($collection_date, $component);
 
-            if (!in_array($blood_type, $blood_types) || !$collection_date || !$expiration_date) {
-                $error_msg = "Please provide a valid blood type, collection date, and component.";
+            if (!in_array($blood_type, $blood_types, true) || !$collection_date || !$expiration_date || $quantity === false) {
+                $error_msg = "Please provide a valid blood type, collection date, component, and quantity of at least one unit.";
             } else {
-                $serial_number = bloodsync_generate_serial_number($pdo, $username);
-                $stmt = $pdo->prepare("INSERT INTO blood_units (serial_number, donor_id, donation_record_id, blood_type, component, chapter_id, status, collection_date, expiration_date) VALUES (?, NULL, NULL, ?, ?, ?, 'Available', ?, ?)");
-                $stmt->execute([$serial_number, $blood_type, $component, $chapter_id, $collection_date, $expiration_date]);
-                $success_msg = "Serialized blood unit {$serial_number} added to inventory.";
+                bloodsync_ensure_serial_number_schema($pdo);
+                $pdo->beginTransaction();
+                try {
+                    $stmt = $pdo->prepare("INSERT INTO blood_units (serial_number, donor_id, donation_record_id, blood_type, component, chapter_id, status, collection_date, expiration_date) VALUES (?, NULL, NULL, ?, ?, ?, 'Available', ?, ?)");
+                    for ($unit_index = 0; $unit_index < $quantity; $unit_index++) {
+                        $serial_number = bloodsync_generate_serial_number($pdo, $username);
+                        $stmt->execute([$serial_number, $blood_type, $component, $chapter_id, $collection_date, $expiration_date]);
+                    }
+                    $pdo->commit();
+                    $success_msg = "{$quantity} serialized blood unit(s) added to inventory. Their auto-generated serial numbers are listed below.";
+                } catch (Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $e;
+                }
             }
         } elseif ($action === 'dispose_stock') {
             $id = (int)($_POST['id'] ?? 0);
@@ -177,6 +190,10 @@ include_once "../includes/header.php";
             <div>
                 <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Collection Date</label>
                 <input type="date" lang="en-US" name="collection_date" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+            </div>
+            <div>
+                <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Number of Units</label>
+                <input type="number" name="quantity" min="1" step="1" value="1" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
             </div>
             <div>
                 <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Expiration Date</label>
