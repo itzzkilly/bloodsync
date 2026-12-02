@@ -16,6 +16,7 @@ require_once "../includes/blood_unit_helpers.php";
 $username   = $_SESSION['username'];
 $page_title = "Manage Inventory";
 $blood_types = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+$component_shelf_life_days = bloodsync_get_chapter_component_shelf_life_days($pdo, $username);
 $low_stock_threshold = 10;
 $success_msg = "";
 $error_msg   = "";
@@ -46,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $component       = $_POST['component'] ?? 'Whole Blood';
             $collection_date = $_POST['collection_date'] ?? null;
             $quantity        = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            $expiration_date = bloodsync_expiration_date($collection_date, $component);
+            $expiration_date = bloodsync_chapter_expiration_date($pdo, $username, $collection_date, $component);
 
             if (!in_array($blood_type, $blood_types, true) || !$collection_date || !$expiration_date || $quantity === false) {
                 $error_msg = "Please provide a valid blood type, collection date, component, and quantity of at least one unit.";
@@ -207,18 +208,7 @@ include_once "../includes/header.php";
 
     <script>
         (function () {
-            const componentShelfLife = {
-                'Whole Blood': '+35 days',
-                'Packed RBC': '+35 days',
-                'Washed RBC': '+24 hours',
-                'Buffy Coat-Poor RBC': '+3 days',
-                'Platelet Concentrate': '+5 days',
-                'Apheresis Platelets': '+5 days',
-                'Leukocyte-Poor Platelet Concentrate': '+5 days',
-                'Fresh Frozen Plasma': '+1 year',
-                'Leukocyte-Poor Fresh Frozen Plasma': '+1 year',
-                'Cryoprecipitate': '+1 year'
-            };
+            const componentShelfLifeDays = <?php echo json_encode($component_shelf_life_days, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
             function updateInventoryExpiration() {
                 const collection = document.querySelector('input[name="collection_date"]');
@@ -226,17 +216,14 @@ include_once "../includes/header.php";
                 const expiration = document.querySelector('input[name="expiration_date"]');
                 if (!collection || !component || !expiration) return;
 
-                if (!collection.value || !componentShelfLife[component.value]) {
+                const shelfLifeDays = componentShelfLifeDays[component.value];
+                if (!collection.value || typeof shelfLifeDays !== 'number') {
                     expiration.value = '';
                     return;
                 }
 
-                const date = new Date(collection.value + 'T00:00:00');
-                const shelfLife = componentShelfLife[component.value];
-                if (shelfLife === '+24 hours') date.setDate(date.getDate() + 1);
-                else if (shelfLife === '+1 year') date.setFullYear(date.getFullYear() + 1);
-                else date.setDate(date.getDate() + parseInt(shelfLife, 10));
-
+                const [year, month, day] = collection.value.split('-').map(Number);
+                const date = new Date(Date.UTC(year, month - 1, day + shelfLifeDays));
                 expiration.value = date.toISOString().slice(0, 10);
             }
 

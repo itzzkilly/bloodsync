@@ -418,7 +418,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_log_donation']
         if (!bloodsync_valid_donation_date($collection_date)) {
             throw new InvalidArgumentException("Enter a valid collection date that is not in the future.");
         }
-        $expiration_date = bloodsync_expiration_date($collection_date, $component);
+        $expiration_date = bloodsync_chapter_expiration_date($pdo, $_SESSION['username'], $collection_date, $component);
         if (!$expiration_date) {
             throw new InvalidArgumentException("Unable to calculate an expiration date for this component.");
         }

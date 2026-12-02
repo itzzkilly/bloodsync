@@ -15,6 +15,7 @@ require_once "../includes/donation_approval_helpers.php";
 require_once "../includes/date_helpers.php";
 bloodsync_ensure_donation_approval_schema($pdo);
 bloodsync_ensure_serial_number_schema($pdo);
+bloodsync_ensure_component_shelf_life_schema($pdo);
 
 $username = $_SESSION['username'];
 $chapter_stmt = $pdo->prepare("SELECT id, chapter_name, address FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
@@ -204,7 +205,7 @@ include_once "../includes/header.php";
             <?php
                 $display_collection_date = $selected_donation['collection_date'] ?: $selected_donation['donation_date'];
                 $display_expiration_date = $selected_donation['expiration_date']
-                    ?: bloodsync_expiration_date($display_collection_date, $selected_donation['component'] ?: 'Whole Blood');
+                    ?: bloodsync_chapter_expiration_date($pdo, $username, $display_collection_date, $selected_donation['component'] ?: 'Whole Blood');
                 $is_pending = $selected_donation['approval_status'] === 'Pending Approval';
                 $serial_list = array_column($selected_serials, 'serial_number');
                 if (!$serial_list && !empty($selected_donation['blood_unit_serial_number'])) {
@@ -351,7 +352,7 @@ include_once "../includes/header.php";
                 <?php else: foreach ($donations as $donation): ?>
                     <?php
                         $row_collection_date = $donation['collection_date'] ?: $donation['donation_date'];
-                        $row_expiration_date = $donation['expiration_date'] ?: bloodsync_expiration_date($row_collection_date, $donation['component'] ?: 'Whole Blood');
+                        $row_expiration_date = $donation['expiration_date'] ?: bloodsync_chapter_expiration_date($pdo, $username, $row_collection_date, $donation['component'] ?: 'Whole Blood');
                         $details_url = 'donation_approvals.php?id=' . (int)$donation['id'] . '#' . ($donation['approval_status'] === 'Pending Approval' ? 'decision' : '');
                     ?>
                     <tr style="border-bottom:1px solid #f1f5f9;">

@@ -22,6 +22,105 @@ if (!function_exists('bloodsync_request_components')) {
     }
 }
 
+if (!function_exists('bloodsync_default_component_shelf_life_days')) {
+    function bloodsync_default_component_shelf_life_days() {
+        return [
+            'Whole Blood' => 35,
+            'Packed RBC' => 35,
+            'Washed RBC' => 1,
+            'Buffy Coat-Poor RBC' => 3,
+            'Platelet Concentrate' => 5,
+            'Apheresis Platelets' => 5,
+            'Leukocyte-Poor Platelet Concentrate' => 5,
+            'Fresh Frozen Plasma' => 365,
+            'Leukocyte-Poor Fresh Frozen Plasma' => 365,
+            'Cryoprecipitate' => 365,
+        ];
+    }
+}
+
+if (!function_exists('bloodsync_ensure_component_shelf_life_schema')) {
+    function bloodsync_ensure_component_shelf_life_schema(PDO $pdo) {
+        static $schema_ready = false;
+        if ($schema_ready) {
+            return;
+        }
+
+        $pdo->exec("CREATE TABLE IF NOT EXISTS chapter_component_shelf_life_settings (
+            chapter_username VARCHAR(100) NOT NULL,
+            component VARCHAR(60) NOT NULL,
+            shelf_life_days SMALLINT UNSIGNED NOT NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (chapter_username, component)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $schema_ready = true;
+    }
+}
+
+if (!function_exists('bloodsync_get_chapter_component_shelf_life_days')) {
+    function bloodsync_get_chapter_component_shelf_life_days(PDO $pdo, $chapter_username) {
+        $chapter_username = strtolower(trim((string)$chapter_username));
+        if ($chapter_username === '') {
+            throw new InvalidArgumentException('Unable to identify the chapter for component expiry settings.');
+        }
+
+        bloodsync_ensure_component_shelf_life_schema($pdo);
+        $shelf_life_days = bloodsync_default_component_shelf_life_days();
+        $stmt = $pdo->prepare("SELECT component, shelf_life_days FROM chapter_component_shelf_life_settings WHERE chapter_username = ?");
+        $stmt->execute([$chapter_username]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $setting) {
+            $component = $setting['component'];
+            $days = (int)$setting['shelf_life_days'];
+            if (array_key_exists($component, $shelf_life_days)) {
+                if ($days < 1 || $days > 36500) {
+                    throw new RuntimeException('A saved component expiry setting is outside the allowed range.');
+                }
+                $shelf_life_days[$component] = $days;
+            }
+        }
+
+        return $shelf_life_days;
+    }
+}
+
+if (!function_exists('bloodsync_save_chapter_component_shelf_life_days')) {
+    function bloodsync_save_chapter_component_shelf_life_days(PDO $pdo, $chapter_username, $submitted_settings) {
+        $chapter_username = strtolower(trim((string)$chapter_username));
+        if ($chapter_username === '') {
+            throw new InvalidArgumentException('Unable to identify the chapter for component expiry settings.');
+        }
+        if (!is_array($submitted_settings)) {
+            throw new InvalidArgumentException('Enter an expiry duration for every blood component.');
+        }
+
+        $settings = [];
+        foreach (bloodsync_request_components() as $component) {
+            $days = filter_var($submitted_settings[$component] ?? null, FILTER_VALIDATE_INT);
+            if ($days === false || $days < 1 || $days > 36500) {
+                throw new InvalidArgumentException("Enter a whole number from 1 to 36500 days for {$component}.");
+            }
+            $settings[$component] = $days;
+        }
+
+        bloodsync_ensure_component_shelf_life_schema($pdo);
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare("INSERT INTO chapter_component_shelf_life_settings (chapter_username, component, shelf_life_days) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE shelf_life_days = VALUES(shelf_life_days)");
+            foreach ($settings as $component => $days) {
+                $stmt->execute([$chapter_username, $component, $days]);
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $settings;
+    }
+}
+
 if (!function_exists('bloodsync_ensure_blood_request_approval_schema')) {
     function bloodsync_ensure_blood_request_approval_schema(PDO $pdo) {
         $status_column = $pdo->query("SHOW COLUMNS FROM blood_requests LIKE 'status'")->fetch(PDO::FETCH_ASSOC);
@@ -73,6 +172,28 @@ if (!function_exists('bloodsync_expiration_date')) {
         try {
             $timezone = new DateTimeZone('Asia/Manila');
             return (new DateTimeImmutable($collection_date, $timezone))->modify($shelf_life[$component])->format('Y-m-d');
+        } catch (Exception $e) {
+            return null;
+        }
+    }
+}
+
+if (!function_exists('bloodsync_chapter_expiration_date')) {
+    function bloodsync_chapter_expiration_date(PDO $pdo, $chapter_username, $collection_date, $component) {
+        if (empty($collection_date) || !is_string($component) || $component === '') {
+            return null;
+        }
+
+        $shelf_life_days = bloodsync_get_chapter_component_shelf_life_days($pdo, $chapter_username);
+        if (!isset($shelf_life_days[$component])) {
+            return null;
+        }
+
+        try {
+            $timezone = new DateTimeZone('Asia/Manila');
+            return (new DateTimeImmutable($collection_date, $timezone))
+                ->modify('+' . $shelf_life_days[$component] . ' days')
+                ->format('Y-m-d');
         } catch (Exception $e) {
             return null;
         }

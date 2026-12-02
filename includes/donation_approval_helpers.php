@@ -183,7 +183,7 @@ if (!function_exists('bloodsync_approve_donation')) {
             if (!bloodsync_valid_donation_date($collection_date)) {
                 throw new RuntimeException('The donation has an invalid collection date.');
             }
-            $expiration_date = $record['expiration_date'] ?: bloodsync_expiration_date($collection_date, $component);
+            $expiration_date = $record['expiration_date'] ?: bloodsync_chapter_expiration_date($pdo, $approved_by, $collection_date, $component);
             if (!$expiration_date || $expiration_date < bloodsync_manila_today()) {
                 throw new RuntimeException('This donation is expired or has no valid expiration date and cannot enter available inventory.');
             }

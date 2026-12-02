@@ -149,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($creq) {
                 $pdo->prepare("UPDATE chapter_blood_requests SET status = 'Received' WHERE id = ?")->execute([$req_id]);
                 $collection_date = date('Y-m-d');
-                $expiration_date = bloodsync_expiration_date($collection_date, 'Whole Blood');
+                $expiration_date = bloodsync_chapter_expiration_date($pdo, $username, $collection_date, 'Whole Blood');
                 $unit_insert = $pdo->prepare("INSERT INTO blood_units (serial_number, donor_id, donation_record_id, blood_type, component, chapter_id, status, collection_date, expiration_date) VALUES (?, NULL, NULL, ?, 'Whole Blood', ?, 'Available', ?, ?)");
                 for ($unit_number = 1; $unit_number <= (int)$creq['units']; $unit_number++) {
                     $serial_number = bloodsync_generate_serial_number($pdo, $username);

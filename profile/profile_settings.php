@@ -15,9 +15,11 @@ $success_msg = '';
 $error_msg = '';
 $serial_template = '';
 $serial_format_token = '';
+$component_shelf_life_days = [];
 
 if ($user_role === 'chapter') {
     require_once "../includes/blood_unit_helpers.php";
+    require_once "../includes/blood_request_helpers.php";
     if (empty($_SESSION['serial_format_token'])) {
         $_SESSION['serial_format_token'] = bin2hex(random_bytes(32));
     }
@@ -26,14 +28,25 @@ if ($user_role === 'chapter') {
     try {
         bloodsync_ensure_serial_number_schema($pdo);
         $serial_template = bloodsync_get_serial_template($pdo, $username);
+        $component_shelf_life_days = bloodsync_get_chapter_component_shelf_life_days($pdo, $username);
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_serial_format') {
+        $settings_action = $_POST['action'] ?? '';
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($settings_action, ['save_serial_format', 'save_component_shelf_life'], true)) {
             $submitted_token = $_POST['csrf_token'] ?? '';
             if (!is_string($submitted_token) || !hash_equals($serial_format_token, $submitted_token)) {
                 throw new InvalidArgumentException('Your session validation failed. Please reload the page and try again.');
             }
-            $serial_template = bloodsync_save_serial_template($pdo, $username, $_POST['serial_template'] ?? '');
-            $success_msg = 'Serial number format saved.';
+            if ($settings_action === 'save_serial_format') {
+                $serial_template = bloodsync_save_serial_template($pdo, $username, $_POST['serial_template'] ?? '');
+                $success_msg = 'Serial number format saved.';
+            } else {
+                $component_shelf_life_days = bloodsync_save_chapter_component_shelf_life_days(
+                    $pdo,
+                    $username,
+                    $_POST['shelf_life_days'] ?? null
+                );
+                $success_msg = 'Component expiry settings saved. They will be used for new blood units.';
+            }
         }
     } catch (InvalidArgumentException $e) {
         if (isset($_POST['serial_template']) && is_string($_POST['serial_template'])) {
@@ -237,7 +250,23 @@ include_once "../includes/header.php";
 
     <?php if ($user_role === 'chapter'): ?>
         <div style="background:#ffffff; border-radius:10px; border:1px solid #e2e8f0; padding:24px; box-shadow:0 2px 6px rgba(0,0,0,0.04); margin-top:24px;">
-            <h3 style="margin:0 0 8px; font-size:14px; font-weight:800; color:#8b0000; text-transform:uppercase; letter-spacing:0.5px;">3. Serial Number Format</h3>
+            <h3 style="margin:0 0 8px; font-size:14px; font-weight:800; color:#8b0000; text-transform:uppercase; letter-spacing:0.5px;">3. Component Expiry Settings</h3>
+            <p style="margin:0 0 16px; color:#64748b; font-size:13px;">Set how many days each blood component remains valid after collection. These settings apply to new inventory and donation records; existing expiration dates will not change.</p>
+            <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; align-items:end;">
+                <input type="hidden" name="action" value="save_component_shelf_life">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($serial_format_token, ENT_QUOTES, 'UTF-8'); ?>">
+                <?php foreach (bloodsync_request_components() as $component): ?>
+                    <div>
+                        <label for="shelfLife<?php echo md5($component); ?>" style="display:block; font-size:11px; font-weight:700; color:#475569; margin-bottom:5px;"><?php echo htmlspecialchars($component); ?> (days)</label>
+                        <input type="number" id="shelfLife<?php echo md5($component); ?>" name="shelf_life_days[<?php echo htmlspecialchars($component, ENT_QUOTES, 'UTF-8'); ?>]" value="<?php echo (int)($component_shelf_life_days[$component] ?? 1); ?>" min="1" max="36500" step="1" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+                    </div>
+                <?php endforeach; ?>
+                <button type="submit" style="justify-self:start; background:#8b0000; color:#fff; border:none; padding:9px 18px; border-radius:6px; font-weight:700; cursor:pointer;">Save Expiry Settings</button>
+            </form>
+        </div>
+
+        <div style="background:#ffffff; border-radius:10px; border:1px solid #e2e8f0; padding:24px; box-shadow:0 2px 6px rgba(0,0,0,0.04); margin-top:24px;">
+            <h3 style="margin:0 0 8px; font-size:14px; font-weight:800; color:#8b0000; text-transform:uppercase; letter-spacing:0.5px;">4. Serial Number Format</h3>
             <p style="margin:0 0 16px; color:#64748b; font-size:13px;">Set the format for new donations, inventory units, and units received from another chapter. Existing serial numbers will not change.</p>
             <form method="POST" style="display:flex; flex-wrap:wrap; align-items:end; gap:12px;">
                 <input type="hidden" name="action" value="save_serial_format">
