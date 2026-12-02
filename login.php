@@ -124,7 +124,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     // INVALID CREDENTIALS
-    echo "<script>alert('Invalid username or password.'); window.location='index.php';</script>";
+    $_SESSION['login_error'] = 'Incorrect username or password. Please try again.';
+    header("Location: index.php");
     exit();
 }
 ?>

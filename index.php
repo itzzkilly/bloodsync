@@ -20,6 +20,9 @@ if (isset($_SESSION['username'])) {
     }
     exit();
 }
+
+$login_error = $_SESSION['login_error'] ?? '';
+unset($_SESSION['login_error']);
 ?>
 
 
@@ -52,6 +55,9 @@ if (isset($_SESSION['username'])) {
         <p class="subtitle">Ready to respond when lives need blood?</p>
 
         <form class="login-form" action="login.php" method="POST">
+            <?php if ($login_error !== ''): ?>
+                <div class="login-error" role="alert" aria-live="assertive"><?php echo htmlspecialchars($login_error, ENT_QUOTES, 'UTF-8'); ?></div>
+            <?php endif; ?>
             <p class="label" id="loginInstructions">Enter your username and password to sign in.</p>
 
             <div class="login-field">
