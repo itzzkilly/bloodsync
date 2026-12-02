@@ -267,12 +267,6 @@ include_once "../includes/header.php";
             <span style="font-size: 12px; color: #94a3b8;">Red Cross Philippine Chapter</span>
         </div>
 
-        <div class="card" style="background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-            <h4 style="margin: 0; color: #64748b; font-size: 13px; text-transform: uppercase;">Donor Username</h4>
-            <p style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 10px 0 5px 0;"><?php echo htmlspecialchars($username); ?></p>
-            <span style="font-size: 12px; color: #94a3b8;">Verified System Account</span>
-        </div>
-
     </div>
 
     <!-- URGENT BLOOD NEED ALERTS -->
