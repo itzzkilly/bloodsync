@@ -47,6 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     $full_name        = trim($_POST['full_name'] ?? '');
     $email            = trim($_POST['email'] ?? '');
     $contact          = trim($_POST['contact'] ?? '');
+    $contact_number   = trim($_POST['contact_number'] ?? '');
+    $civil_status     = trim($_POST['civil_status'] ?? '');
+    $education        = trim($_POST['education'] ?? '');
     $blood_type       = trim($_POST['blood_type'] ?? '');
     $hospital_name    = trim($_POST['hospital_name'] ?? '');
     $location         = trim($_POST['location'] ?? '');
@@ -63,6 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     // that account at login. Now checks across all three tables.
     if (empty($new_username)) {
         $error_msg = "Username cannot be empty.";
+    } elseif (strlen($new_username) > 50) {
+        $error_msg = "Username must be 50 characters or fewer.";
     } elseif ($new_username !== $username) {
         $all_tables = ['chapters', 'hospitals', 'donors'];
         foreach ($all_tables as $tbl) {
@@ -81,6 +86,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
         ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > $email_max_length))
     )) {
         $error_msg = "Please enter a valid email address (maximum {$email_max_length} characters).";
+    }
+    if (empty($error_msg) && $user_role === 'donor') {
+        $civil_statuses = ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'];
+        if ($civil_status !== '' && !in_array($civil_status, $civil_statuses, true)) {
+            $error_msg = "Please select a valid civil status.";
+        } elseif (strlen($education) > 100) {
+            $error_msg = "Education must be 100 characters or fewer.";
+        } elseif (strlen($contact_number) > 20) {
+            $error_msg = "Contact number must be 20 characters or fewer.";
+        }
     }
 
     // 2. PASSWORD VALIDATION & CURRENT PASSWORD VERIFICATION
@@ -158,17 +173,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                 if ($password_hash) {
                     $update_stmt = $pdo->prepare("
                         UPDATE donors 
-                        SET username = ?, password = ?, email = ?, full_name = ?, profile_pic = ? 
+                        SET username = ?, password = ?, email = ?, full_name = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
                         WHERE username = ?
                     ");
-                    $update_stmt->execute([$new_username, $password_hash, $email ?: null, $full_name, $profile_pic, $username]);
+                    $update_stmt->execute([$new_username, $password_hash, $email ?: null, $full_name, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
                 } else {
                     $update_stmt = $pdo->prepare("
                         UPDATE donors 
-                        SET username = ?, email = ?, full_name = ?, profile_pic = ? 
+                        SET username = ?, email = ?, full_name = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
                         WHERE username = ?
                     ");
-                    $update_stmt->execute([$new_username, $email ?: null, $full_name, $profile_pic, $username]);
+                    $update_stmt->execute([$new_username, $email ?: null, $full_name, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
                 }
             } else { // Chapter / Red Cross
                 if ($password_hash) {
@@ -279,6 +294,23 @@ include_once "../includes/header.php";
                         <div>
                             <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Full Name</label>
                             <input type="text" name="full_name" value="<?php echo htmlspecialchars($user_data['full_name'] ?? ''); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Civil Status</label>
+                            <select name="civil_status" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
+                                <option value="">Select civil status</option>
+                                <?php foreach (['Single', 'Married', 'Widowed', 'Separated', 'Divorced'] as $civil_status_option): ?>
+                                    <option value="<?php echo htmlspecialchars($civil_status_option); ?>" <?php echo ($user_data['civil_status'] ?? '') === $civil_status_option ? 'selected' : ''; ?>><?php echo htmlspecialchars($civil_status_option); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Education</label>
+                            <input type="text" name="education" maxlength="100" value="<?php echo htmlspecialchars($user_data['education'] ?? ''); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Contact Number</label>
+                            <input type="tel" name="contact_number" maxlength="20" value="<?php echo htmlspecialchars($user_data['contact_number'] ?? ''); ?>" autocomplete="tel" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
                         </div>
 
                         <div>

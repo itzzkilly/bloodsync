@@ -144,17 +144,28 @@ include_once "../includes/header.php";
                     </div>
                 </div>
 
-                <?php if (!empty($user_data['email'])): ?>
+                <?php if ($user_role === 'donor' || !empty($user_data['email'])): ?>
                     <div>
                         <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Email Address</span>
-                        <div style="font-size: 14px; font-weight: 600; color: #334155; margin-top: 2px;"><?php echo htmlspecialchars($user_data['email']); ?></div>
+                        <div style="font-size: 14px; font-weight: 600; color: #334155; margin-top: 2px;"><?php echo htmlspecialchars($user_data['email'] ?? '—') ?: '—'; ?></div>
                     </div>
                 <?php endif; ?>
 
-                <?php if (!empty($user_data['contact']) || !empty($user_data['contact_number'])): ?>
+                <?php if ($user_role === 'donor' || !empty($user_data['contact']) || !empty($user_data['contact_number'])): ?>
                     <div>
                         <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Contact Number</span>
-                        <div style="font-size: 14px; font-weight: 600; color: #334155; margin-top: 2px;"><?php echo htmlspecialchars($user_data['contact'] ?? $user_data['contact_number']); ?></div>
+                        <div style="font-size: 14px; font-weight: 600; color: #334155; margin-top: 2px;"><?php echo htmlspecialchars($user_role === 'donor' ? ($user_data['contact_number'] ?? '') : ($user_data['contact'] ?? $user_data['contact_number'] ?? '')) ?: '—'; ?></div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($user_role === 'donor'): ?>
+                    <div>
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Civil Status</span>
+                        <div style="font-size: 14px; font-weight: 600; color: #334155; margin-top: 2px;"><?php echo htmlspecialchars($user_data['civil_status'] ?? '—') ?: '—'; ?></div>
+                    </div>
+                    <div>
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Education</span>
+                        <div style="font-size: 14px; font-weight: 600; color: #334155; margin-top: 2px;"><?php echo htmlspecialchars($user_data['education'] ?? '—') ?: '—'; ?></div>
                     </div>
                 <?php endif; ?>
 
