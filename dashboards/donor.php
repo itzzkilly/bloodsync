@@ -275,30 +275,6 @@ include_once "../includes/header.php";
 
     </div>
 
-    <section aria-labelledby="donor-profile-heading" style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:20px; margin-bottom:25px; box-shadow:0 2px 4px rgba(0,0,0,0.05);">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
-            <div>
-                <h3 id="donor-profile-heading" style="margin:0; color:#1e293b;">My Account Details</h3>
-                <p style="margin:4px 0 0; color:#64748b; font-size:13px;">Review your personal details and keep your contact information up to date.</p>
-            </div>
-            <a href="../profile/profile_settings.php" style="background:#8b0000; color:#fff; text-decoration:none; padding:9px 14px; border-radius:6px; font-size:13px; font-weight:700;">View or edit profile</a>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
-            <?php foreach ([
-                'Username' => $donor['username'] ?? $username,
-                'Civil Status' => $donor['civil_status'] ?? '',
-                'Education' => $donor['education'] ?? '',
-                'Contact Number' => $donor['contact_number'] ?? '',
-                'Email Address' => $donor['email'] ?? ''
-            ] as $profile_label => $profile_value): ?>
-                <div>
-                    <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;"><?php echo htmlspecialchars($profile_label); ?></div>
-                    <div style="font-size:14px; font-weight:600; color:#334155; margin-top:3px;"><?php echo htmlspecialchars($profile_value !== '' ? $profile_value : 'Not provided'); ?></div>
-                </div>
-            <?php endforeach; ?>
-        </div>
-    </section>
-
     <!-- URGENT BLOOD NEED ALERTS -->
     <?php if ($dashboard_error): ?>
         <div role="alert" style="background:#fff7ed; border-left:4px solid #f97316; color:#9a3412; padding:12px 16px; border-radius:6px; margin-bottom:18px;"><?php echo htmlspecialchars($dashboard_error); ?></div>

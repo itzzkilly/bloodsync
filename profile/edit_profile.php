@@ -44,7 +44,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     $error_msg = "Your form session expired. Please reload and try again.";
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $new_username     = trim($_POST['username'] ?? '');
-    $full_name        = trim($_POST['full_name'] ?? '');
     $email            = trim($_POST['email'] ?? '');
     $contact          = trim($_POST['contact'] ?? '');
     $contact_number   = trim($_POST['contact_number'] ?? '');
@@ -173,17 +172,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                 if ($password_hash) {
                     $update_stmt = $pdo->prepare("
                         UPDATE donors 
-                        SET username = ?, password = ?, email = ?, full_name = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
+                        SET username = ?, password = ?, email = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
                         WHERE username = ?
                     ");
-                    $update_stmt->execute([$new_username, $password_hash, $email ?: null, $full_name, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
+                    $update_stmt->execute([$new_username, $password_hash, $email ?: null, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
                 } else {
                     $update_stmt = $pdo->prepare("
                         UPDATE donors 
-                        SET username = ?, email = ?, full_name = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
+                        SET username = ?, email = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
                         WHERE username = ?
                     ");
-                    $update_stmt->execute([$new_username, $email ?: null, $full_name, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
+                    $update_stmt->execute([$new_username, $email ?: null, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
                 }
             } else { // Chapter / Red Cross
                 if ($password_hash) {
@@ -292,8 +291,8 @@ include_once "../includes/header.php";
                             <input type="email" name="email" value="<?php echo htmlspecialchars($user_data['email'] ?? ''); ?>" autocomplete="email" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Full Name</label>
-                            <input type="text" name="full_name" value="<?php echo htmlspecialchars($user_data['full_name'] ?? ''); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
+                            <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Full Name (managed by your chapter)</label>
+                            <div style="padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; font-size: 14px; color: #0f172a; box-sizing: border-box;"><?php echo htmlspecialchars($user_data['full_name'] ?? 'Not set'); ?></div>
                         </div>
                         <div>
                             <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Civil Status</label>
