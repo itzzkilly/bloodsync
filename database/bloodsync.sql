@@ -312,6 +312,7 @@ CREATE TABLE `chapters` (
   `chapter_name` varchar(100) NOT NULL,
   `email` varchar(100) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `password_reset_required` tinyint(1) NOT NULL DEFAULT 0,
   `contact_number` varchar(20) DEFAULT NULL,
   `location_type` enum('Province','City') DEFAULT NULL,
   `location_name` varchar(100) DEFAULT NULL,
@@ -328,10 +329,10 @@ CREATE TABLE `chapters` (
 -- Dumping data for table `chapters`
 --
 
-INSERT INTO `chapters` (`id`, `username`, `chapter_name`, `email`, `password`, `contact_number`, `location_type`, `location_name`, `region_code`, `province_code`, `citymun_code`, `barangay_code`, `address`, `profile_pic`, `created_at`) VALUES
-(1, 'guimaras', 'Guimaras Chapter', 'guimaras@bloodsync.local', '$2y$10$ywMcipsP3Rb11wS2F.kMuef7Q1SEj.miEFbJuMKJ0/99GkaxTimui', NULL, 'Province', 'GUIMARAS', '06', '0679', NULL, NULL, NULL, NULL, '2026-09-22 02:30:42'),
-(2, 'iloilo', 'Iloilo Chapter', 'iloilo@bloodsync.local', 'il123', NULL, 'City', 'ILOILO CITY (Capital)', '06', '0630', '063022', NULL, NULL, NULL, '2026-09-22 02:30:42'),
-(3, 'bacolod', 'Bacolod City', 'magallaneskilly@gmail.com', '$2y$10$IFEtGkTR6d048ZmuVfikOOJWF7RXEAmr76GTTHv07zm.xym/3Cb4i', '09155365929', 'City', 'BACOLOD CITY', '06', '0645', '064501', NULL, NULL, NULL, '2026-11-09 13:41:39');
+INSERT INTO `chapters` (`id`, `username`, `chapter_name`, `email`, `password`, `password_reset_required`, `contact_number`, `location_type`, `location_name`, `region_code`, `province_code`, `citymun_code`, `barangay_code`, `address`, `profile_pic`, `created_at`) VALUES
+(1, 'guimaras', 'Guimaras Chapter', 'guimaras@bloodsync.local', '!RESET_REQUIRED!', 1, NULL, 'Province', 'GUIMARAS', '06', '0679', NULL, NULL, NULL, NULL, '2026-09-22 02:30:42'),
+(2, 'iloilo', 'Iloilo Chapter', 'iloilo@bloodsync.local', '!RESET_REQUIRED!', 1, NULL, 'City', 'ILOILO CITY (Capital)', '06', '0630', '063022', NULL, NULL, NULL, '2026-09-22 02:30:42'),
+(3, 'bacolod', 'Bacolod City', 'magallaneskilly@gmail.com', '$2y$10$IFEtGkTR6d048ZmuVfikOOJWF7RXEAmr76GTTHv07zm.xym/3Cb4i', 0, '09155365929', 'City', 'BACOLOD CITY', '06', '0645', '064501', NULL, NULL, NULL, '2026-11-09 13:41:39');
 
 -- --------------------------------------------------------
 
@@ -554,6 +555,7 @@ CREATE TABLE `donors` (
   `id` int(11) NOT NULL,
   `username` varchar(50) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `password_reset_required` tinyint(1) NOT NULL DEFAULT 0,
   `full_name` varchar(100) NOT NULL,
   `surname` varchar(100) DEFAULT NULL,
   `first_name` varchar(100) DEFAULT NULL,
@@ -611,6 +613,7 @@ CREATE TABLE `hospitals` (
   `username` varchar(50) NOT NULL,
   `email` varchar(150) DEFAULT NULL,
   `password` varchar(255) NOT NULL,
+  `password_reset_required` tinyint(1) NOT NULL DEFAULT 0,
   `location` varchar(100) DEFAULT 'Guimaras',
   `chapter_id` int(11) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -621,11 +624,11 @@ CREATE TABLE `hospitals` (
 -- Dumping data for table `hospitals`
 --
 
-INSERT INTO `hospitals` (`id`, `hospital_name`, `username`, `email`, `password`, `location`, `chapter_id`, `created_at`, `profile_pic`) VALUES
-(1, 'Dr. Catalino Gallego Nava Medical Center', 'Catalino', NULL, 'catalino1', 'San Miguel, Jordan, Guimaras', 1, '2026-08-18 15:35:52', NULL),
-(2, 'Buenavista Emergency Hospital', 'Buenavista', NULL, 'Buenavista1', 'Buenavista, Guimaras', 1, '2026-08-18 15:35:52', NULL),
-(3, 'Guimaras Specialist Medical Senter', 'Specialist', NULL, 'Specialist1', 'Bugnay, Jordan, Guimaras', 1, '2026-08-18 15:35:52', NULL),
-(4, 'Iloilo Mission Hospital', 'Mission', NULL, 'mission', 'Iloilo City', 2, '2026-11-09 13:25:32', NULL);
+INSERT INTO `hospitals` (`id`, `hospital_name`, `username`, `email`, `password`, `password_reset_required`, `location`, `chapter_id`, `created_at`, `profile_pic`) VALUES
+(1, 'Dr. Catalino Gallego Nava Medical Center', 'Catalino', NULL, '!RESET_REQUIRED!', 1, 'San Miguel, Jordan, Guimaras', 1, '2026-08-18 15:35:52', NULL),
+(2, 'Buenavista Emergency Hospital', 'Buenavista', NULL, '!RESET_REQUIRED!', 1, 'Buenavista, Guimaras', 1, '2026-08-18 15:35:52', NULL),
+(3, 'Guimaras Specialist Medical Senter', 'Specialist', NULL, '!RESET_REQUIRED!', 1, 'Bugnay, Jordan, Guimaras', 1, '2026-08-18 15:35:52', NULL),
+(4, 'Iloilo Mission Hospital', 'Mission', NULL, '!RESET_REQUIRED!', 1, 'Iloilo City', 2, '2026-11-09 13:25:32', NULL);
 
 -- --------------------------------------------------------
 
@@ -769,6 +772,7 @@ CREATE TABLE `prc_admins` (
   `id` int(11) NOT NULL,
   `username` varchar(50) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `password_reset_required` tinyint(1) NOT NULL DEFAULT 0,
   `email` varchar(150) NOT NULL,
   `profile_pic` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()

@@ -14,50 +14,46 @@ $blood_types = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 $success_msg = "";
 $error_msg   = "";
 
-$chapter_stmt = $pdo->prepare("SELECT id, password FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
+if (empty($_SESSION['hospital_management_csrf'])) {
+    $_SESSION['hospital_management_csrf'] = bin2hex(random_bytes(32));
+}
+$csrf_token = $_SESSION['hospital_management_csrf'];
+
+$chapter_stmt = $pdo->prepare("SELECT id, password, password_reset_required FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
 $chapter_stmt->execute([$username]);
 $chapter = $chapter_stmt->fetch();
 $chapter_id = $chapter['id'] ?? null;
-$red_cross_verified = false;
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_POST['action'] ?? '') !== 'verify_red_cross_access') {
-    $_SESSION['red_cross_verified'] = false;
-} else {
-    $red_cross_verified = !empty($_SESSION['red_cross_verified']) && $_SESSION['red_cross_verified'] === true;
-}
 
 if ($chapter_id === null) {
     $error_msg = "Your chapter account is not linked to a valid chapter record.";
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'verify_red_cross_access') {
-    $entered_red_cross_password = trim((string)($_POST['red_cross_password'] ?? ''));
-
-    if ($entered_red_cross_password === '') {
-        $error_msg = 'Red Cross password is required to view private hospital passwords.';
-        $_SESSION['red_cross_verified'] = false;
-        $red_cross_verified = false;
-    } elseif ($chapter && (password_verify($entered_red_cross_password, $chapter['password']) || $entered_red_cross_password === $chapter['password'])) {
-        $_SESSION['red_cross_verified'] = true;
-        $red_cross_verified = true;
-        $success_msg = 'Red Cross access verified.';
-    } else {
-        $error_msg = 'Incorrect Red Cross password. Please try again.';
-        $_SESSION['red_cross_verified'] = false;
-        $red_cross_verified = false;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $submitted_token = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($csrf_token, $submitted_token)) {
+        $error_msg = "Your form session expired. Please reload and try again.";
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_hospital_password') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error_msg === '' && ($_POST['action'] ?? '') === 'update_hospital_password') {
     $hospital_id = (int)($_POST['hospital_id'] ?? 0);
-    $new_password = trim((string)($_POST['new_password'] ?? ''));
+    $entered_red_cross_password = is_string($_POST['red_cross_password'] ?? null) ? $_POST['red_cross_password'] : '';
+    $new_password = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
 
-    if ($hospital_id <= 0 || $new_password === '') {
-        $error_msg = "A hospital and a new password are required.";
+    if ($hospital_id <= 0 || $entered_red_cross_password === '' || $new_password === '') {
+        $error_msg = "A hospital, chapter password, and new hospital password are required.";
+    } elseif (!$chapter || !empty($chapter['password_reset_required']) ||
+              !password_verify($entered_red_cross_password, (string)$chapter['password'])) {
+        $error_msg = "Unable to verify chapter access.";
+    } elseif (strlen($new_password) < 12 ||
+              !preg_match('/[A-Z]/', $new_password) ||
+              !preg_match('/[a-z]/', $new_password) ||
+              !preg_match('/[0-9]/', $new_password)) {
+        $error_msg = "Choose a hospital password with at least 12 characters, including uppercase and lowercase letters and a number.";
     } else {
         try {
-            $update_stmt = $pdo->prepare("UPDATE hospitals SET password = ? WHERE id = ? AND chapter_id = ?");
-            $update_stmt->execute([$new_password, $hospital_id, $chapter_id]);
+            $update_stmt = $pdo->prepare("UPDATE hospitals SET password = ?, password_reset_required = 0 WHERE id = ? AND chapter_id = ?");
+            $update_stmt->execute([password_hash($new_password, PASSWORD_DEFAULT), $hospital_id, $chapter_id]);
 
             if ($update_stmt->rowCount() > 0) {
                 $success_msg = "Hospital password updated successfully.";
@@ -65,12 +61,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
                 $error_msg = "Unable to update hospital password.";
             }
         } catch (PDOException $e) {
-            $error_msg = "Password update failed: " . $e->getMessage();
+            error_log('BloodSync hospital password update failed: ' . $e->getMessage());
+            $error_msg = "Password update failed. Please try again.";
         }
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'register_hospital') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error_msg === '' && ($_POST['action'] ?? '') === 'register_hospital') {
     $h_username = trim($_POST['username'] ?? '');
     $h_password = $_POST['password'] ?? '';
     $h_name     = trim($_POST['hospital_name'] ?? '');
@@ -81,6 +78,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'regis
         $error_msg = "Hospital registration is unavailable until your chapter record is configured.";
     } elseif ($h_username === '' || $h_password === '' || $h_name === '' || $h_location === '' || $h_email === '') {
         $error_msg = "Please fill in all hospital fields.";
+    } elseif (strlen($h_password) < 12 ||
+              !preg_match('/[A-Z]/', $h_password) ||
+              !preg_match('/[a-z]/', $h_password) ||
+              !preg_match('/[0-9]/', $h_password)) {
+        $error_msg = "Choose a hospital password with at least 12 characters, including uppercase and lowercase letters and a number.";
     } elseif (!filter_var($h_email, FILTER_VALIDATE_EMAIL) || strlen($h_email) > 150) {
         $error_msg = "Enter a valid hospital recovery email address.";
     } else {
@@ -96,11 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'regis
                 $error_msg = "Username '{$h_username}' is already taken.";
             } else {
                 $stmt = $pdo->prepare("INSERT INTO hospitals (hospital_name, username, password, email, location, chapter_id) VALUES (?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$h_name, $h_username, $h_password, $h_email, $h_location, $chapter_id]);
+                $stmt->execute([$h_name, $h_username, password_hash($h_password, PASSWORD_DEFAULT), $h_email, $h_location, $chapter_id]);
                 $success_msg = "Hospital '{$h_name}' registered and linked to this chapter.";
             }
         } catch (PDOException $e) {
-            $error_msg = "Database error: " . $e->getMessage();
+            error_log('BloodSync hospital registration failed: ' . $e->getMessage());
+            $error_msg = "Hospital registration failed. Please try again.";
         }
     }
 }
@@ -109,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'regis
 // this is what keeps one chapter's hospital data private from another.
 $hospitals = [];
 try {
-    $stmt = $pdo->prepare("SELECT * FROM hospitals WHERE chapter_id = ? ORDER BY created_at DESC");
+    $stmt = $pdo->prepare("SELECT id, hospital_name, username, email, location, chapter_id, created_at, profile_pic FROM hospitals WHERE chapter_id = ? ORDER BY created_at DESC");
     $stmt->execute([$chapter_id]);
     $hospital_rows = $stmt->fetchAll();
 
@@ -131,7 +134,10 @@ try {
 
         $hospitals[] = $h;
     }
-} catch (PDOException $e) { $hospitals = []; }
+} catch (PDOException $e) {
+    error_log('BloodSync hospital list query failed: ' . $e->getMessage());
+    $error_msg = "Unable to load hospital details. Please try again later.";
+}
 
 include_once "../includes/header.php";
 ?>
@@ -154,6 +160,7 @@ include_once "../includes/header.php";
         <h3 style="margin:0 0 14px 0; font-size:15px; font-weight:800; color:#0f172a;">Register New Partner Hospital</h3>
         <form method="POST" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:14px; align-items:end;">
             <input type="hidden" name="action" value="register_hospital">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token, ENT_QUOTES, 'UTF-8'); ?>">
             <div>
                 <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Hospital Name</label>
                 <input type="text" name="hospital_name" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
@@ -168,7 +175,7 @@ include_once "../includes/header.php";
             </div>
             <div>
                 <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Password</label>
-                <input type="password" name="password" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+                <input type="password" name="password" minlength="12" maxlength="255" autocomplete="new-password" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
             </div>
             <div>
                 <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Location</label>
@@ -230,69 +237,34 @@ include_once "../includes/header.php";
         </div>
         <div id="hospitalDetailsContent" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; font-size:13px;"></div>
         <div id="hospitalPasswordBox" style="display:none; margin-top:20px; border-top:1px solid #e2e8f0; padding-top:18px;">
-            <?php if ($red_cross_verified): ?>
-                <form method="POST" style="display:flex; gap:12px; align-items:end; flex-wrap:wrap; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px;">
-                    <input type="hidden" name="action" value="update_hospital_password">
-                    <input type="hidden" name="hospital_id" id="hospitalPasswordId" value="">
-                    <div style="flex:1; min-width:180px;">
-                        <label style="display:block; margin-bottom:4px; font-size:10px; font-weight:800; letter-spacing:0.5px; color:#64748b; text-transform:uppercase;">New Password</label>
-                        <input type="text" name="new_password" id="hospitalPasswordInput" required style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; box-sizing:border-box;">
-                    </div>
-                    <button type="submit" style="background:#8b0000; color:#fff; border:none; padding:9px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Save Password</button>
-                </form>
-            <?php else: ?>
-                <form method="POST" style="display:flex; gap:12px; align-items:end; flex-wrap:wrap; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:16px;">
-                    <input type="hidden" name="action" value="verify_red_cross_access">
-                    <div style="flex:1; min-width:180px;">
-                        <label style="display:block; margin-bottom:4px; font-size:10px; font-weight:800; letter-spacing:0.5px; color:#7c2d12; text-transform:uppercase;">Verify Red Cross Access</label>
-                        <input type="password" name="red_cross_password" placeholder="Enter Red Cross password" required style="width:100%; padding:8px 10px; border:1px solid #fdba74; border-radius:6px; font-size:14px; box-sizing:border-box;">
-                    </div>
-                    <button type="submit" style="background:#c2410c; color:#fff; border:none; padding:9px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Verify</button>
-                </form>
-            <?php endif; ?>
+            <form method="POST" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; align-items:end; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px;">
+                <input type="hidden" name="action" value="update_hospital_password">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" name="hospital_id" id="hospitalPasswordId" value="">
+                <div>
+                    <label style="display:block; margin-bottom:4px; font-size:10px; font-weight:800; letter-spacing:0.5px; color:#64748b; text-transform:uppercase;">Verify Chapter Password</label>
+                    <input type="password" name="red_cross_password" autocomplete="current-password" required style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="display:block; margin-bottom:4px; font-size:10px; font-weight:800; letter-spacing:0.5px; color:#64748b; text-transform:uppercase;">New Hospital Password</label>
+                    <input type="password" name="new_password" id="hospitalPasswordInput" minlength="12" maxlength="255" autocomplete="new-password" required style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; box-sizing:border-box;">
+                </div>
+                <button type="submit" style="background:#8b0000; color:#fff; border:none; padding:9px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Set New Password</button>
+            </form>
         </div>
     </div>
 </div>
 
 <script>
-window.redCrossVerified = <?php echo $red_cross_verified ? 'true' : 'false'; ?>;
-window.refreshHospitalDetailsAfterVerification = function () {
-    var modal = document.getElementById('hospitalDetailsModal');
-    if (modal.style.display !== 'flex') return;
-    var title = document.getElementById('hospitalDetailsTitle').textContent;
-    if (title && title !== 'Hospital Details') {
-        var buttons = document.querySelectorAll('button[onclick^="bsShowHospitalDetails"]');
-        for (var i = 0; i < buttons.length; i++) {
-            var onclick = buttons[i].getAttribute('onclick');
-            if (onclick && onclick.indexOf(title) !== -1) {
-                var hospitalData = buttons[i].getAttribute('data-hospital');
-                if (hospitalData) {
-                    bsShowHospitalDetails(JSON.parse(hospitalData));
-                    break;
-                }
-            }
-        }
-    }
-};
 function bsShowHospitalDetails(hospital) {
     var fields = [
         ['Hospital Name', hospital.hospital_name],
         ['Username', hospital.username],
-        ['Current Password', hospital.password],
         ['Location', hospital.location],
         ['Registered', window.bloodsyncFormatDate(hospital.created_at, true)],
         ['Current Blood Stock', hospital.total_units + ' units'],
         ['Pending Requests', hospital.pending_requests]
     ];
-
-    if (!window.redCrossVerified) {
-        fields = fields.map(function (field) {
-            if (field[0] === 'Current Password') {
-                return ['Current Password', 'Hidden — verify Red Cross access to view'];
-            }
-            return field;
-        });
-    }
 
     var detailsHtml = fields.map(function (field) {
         var value = field[1] === null || field[1] === undefined || field[1] === '' ? '—' : String(field[1]);
@@ -301,10 +273,8 @@ function bsShowHospitalDetails(hospital) {
 
     document.getElementById('hospitalDetailsTitle').textContent = hospital.hospital_name || 'Hospital Details';
     document.getElementById('hospitalDetailsContent').innerHTML = detailsHtml;
-    if (window.redCrossVerified) {
-        document.getElementById('hospitalPasswordId').value = hospital.id;
-        document.getElementById('hospitalPasswordInput').value = hospital.password || '';
-    }
+    document.getElementById('hospitalPasswordId').value = hospital.id;
+    document.getElementById('hospitalPasswordInput').value = '';
     document.getElementById('hospitalPasswordBox').style.display = 'block';
     document.getElementById('hospitalDetailsModal').style.display = 'flex';
 }

@@ -52,9 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     $blood_type       = trim($_POST['blood_type'] ?? '');
     $hospital_name    = trim($_POST['hospital_name'] ?? '');
     $location         = trim($_POST['location'] ?? '');
-    $current_password  = $_POST['current_password'] ?? '';
-    $new_password     = $_POST['new_password'] ?? '';
-    $confirm_password = $_POST['confirm_password'] ?? '';
+    $current_password  = is_string($_POST['current_password'] ?? null) ? $_POST['current_password'] : '';
+    $new_password     = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
+    $confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
     $profile_pic      = $_SESSION['profile_pic'] ?? '';
 
     // 1. USERNAME VALIDATION & DUPLICATE CHECK
@@ -98,15 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     }
 
     // 2. PASSWORD VALIDATION & CURRENT PASSWORD VERIFICATION
-    // BUGFIX: some seeded accounts (e.g. the fixed chapter logins) may store
-    // a plain-text password rather than a bcrypt hash, just like login.php
-    // already tolerates. password_verify() alone would always reject those,
-    // permanently blocking a password change, so a plain-text fallback
-    // comparison (mirroring login.php's behavior) was added.
     $password_hash = null;
     if (empty($error_msg) && (!empty($new_password) || !empty($current_password))) {
         $stored_password = $user_data['password'] ?? '';
-        $current_ok = $current_password !== '' && (password_verify($current_password, $stored_password) || $current_password === $stored_password);
+        $current_ok = $current_password !== '' && password_verify($current_password, (string)$stored_password);
         if (empty($current_password)) {
             $error_msg = "Please enter your current password to confirm password changes.";
         } elseif (!$current_ok) {
@@ -156,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                 if ($password_hash) {
                     $update_stmt = $pdo->prepare("
                         UPDATE hospitals 
-                        SET username = ?, password = ?, email = ?, hospital_name = ?, location = ?, profile_pic = ? 
+                        SET username = ?, password = ?, password_reset_required = 0, email = ?, hospital_name = ?, location = ?, profile_pic = ?
                         WHERE username = ?
                     ");
                     $update_stmt->execute([$new_username, $password_hash, $email ?: null, $hospital_name, $location, $profile_pic, $username]);
@@ -172,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                 if ($password_hash) {
                     $update_stmt = $pdo->prepare("
                         UPDATE donors 
-                        SET username = ?, password = ?, email = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
+                        SET username = ?, password = ?, password_reset_required = 0, email = ?, civil_status = ?, education = ?, contact_number = ?, profile_pic = ?
                         WHERE username = ?
                     ");
                     $update_stmt->execute([$new_username, $password_hash, $email ?: null, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
@@ -188,7 +183,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                 if ($password_hash) {
                     $update_stmt = $pdo->prepare("
                         UPDATE chapters 
-                        SET username = ?, password = ?, email = ?, contact_number = ?, profile_pic = ? 
+                        SET username = ?, password = ?, password_reset_required = 0, email = ?, contact_number = ?, profile_pic = ?
                         WHERE username = ?
                     ");
                     $update_stmt->execute([$new_username, $password_hash, $email, $contact, $profile_pic, $username]);

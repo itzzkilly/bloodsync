@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $error = 'This reset link is invalid.';
                     } else {
                         $newHash = password_hash($password, PASSWORD_DEFAULT);
-                        $update = $pdo->prepare("UPDATE {$table} SET password = ? WHERE id = ?");
+                        $update = $pdo->prepare("UPDATE {$table} SET password = ?, password_reset_required = 0 WHERE id = ?");
                         $update->execute([$newHash, $accountId]);
 
                         if ($update->rowCount() !== 1) {

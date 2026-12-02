@@ -42,5 +42,50 @@ try {
 } catch (PDOException $e) {
     die("Database Connection Failed: " . $e->getMessage());
 }
+
+if (session_status() === PHP_SESSION_ACTIVE &&
+    !empty($_SESSION['username']) &&
+    !in_array(basename((string)($_SERVER['SCRIPT_FILENAME'] ?? '')), [
+        'index.php',
+        'login.php',
+        'forgot_password.php',
+        'reset_password.php',
+    ], true)) {
+    $accountTables = [
+        'prc_admin' => 'prc_admins',
+        'chapter' => 'chapters',
+        'hospital' => 'hospitals',
+        'donor' => 'donors',
+    ];
+    $role = (string)($_SESSION['role'] ?? '');
+
+    if (isset($accountTables[$role])) {
+        $statusStmt = $pdo->prepare(
+            "SELECT password_reset_required FROM {$accountTables[$role]} WHERE username = ? LIMIT 1"
+        );
+        $statusStmt->execute([$_SESSION['username']]);
+        $resetRequired = $statusStmt->fetchColumn();
+
+        if ($resetRequired === false || (int)$resetRequired === 1) {
+            $_SESSION = [];
+            if (ini_get('session.use_cookies')) {
+                $cookie = session_get_cookie_params();
+                setcookie(session_name(), '', time() - 42000, $cookie['path'], $cookie['domain'], $cookie['secure'], $cookie['httponly']);
+            }
+            session_destroy();
+
+            $projectRoot = realpath(__DIR__ . '/..');
+            $scriptDirectory = realpath(dirname((string)($_SERVER['SCRIPT_FILENAME'] ?? '')));
+            $relativeDirectory = ($projectRoot && $scriptDirectory)
+                ? trim(str_replace($projectRoot, '', $scriptDirectory), '\\/')
+                : '';
+            $depth = $relativeDirectory === ''
+                ? 0
+                : substr_count($relativeDirectory, '/') + substr_count($relativeDirectory, '\\') + 1;
+            header('Location: ' . str_repeat('../', $depth) . 'forgot_password.php');
+            exit();
+        }
+    }
+}
 ?>
 

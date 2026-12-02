@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $password_verification_error = "A valid chapter is required.";
             } elseif ($entered_admin_password === '') {
                 $password_verification_error = "Your PRC administrator password is required.";
-            } elseif (!$admin || (!password_verify($entered_admin_password, $admin['password']) && !hash_equals((string)$admin['password'], $entered_admin_password))) {
+            } elseif (!$admin || !password_verify($entered_admin_password, (string)$admin['password'])) {
                 $password_verification_error = "Incorrect PRC administrator password.";
             } else {
                 $ownerStmt = $pdo->prepare("SELECT id FROM chapters WHERE id = ?");
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($new_password !== $confirm_password) {
                 $error_msg = "The new chapter passwords do not match.";
             } else {
-                $stmt = $pdo->prepare("UPDATE chapters SET password = ? WHERE id = ?");
+                $stmt = $pdo->prepare("UPDATE chapters SET password = ?, password_reset_required = 0 WHERE id = ?");
                 $stmt->execute([password_hash($new_password, PASSWORD_DEFAULT), $chapter_id]);
                 unset($_SESSION['prc_verified_chapter_id']);
                 $chapter_password_verified = 0;
@@ -156,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($used) {
                     $error_msg = "That username is already in use.";
                 } elseif ($chapter_password !== '') {
-                    $stmt = $pdo->prepare("UPDATE chapters SET username = ?, chapter_name = ?, email = ?, password = ?, contact_number = ?, location_type = ?, location_name = ?, region_code = ?, province_code = ?, citymun_code = ?, barangay_code = ?, address = ? WHERE id = ?");
+                    $stmt = $pdo->prepare("UPDATE chapters SET username = ?, chapter_name = ?, email = ?, password = ?, password_reset_required = 0, contact_number = ?, location_type = ?, location_name = ?, region_code = ?, province_code = ?, citymun_code = ?, barangay_code = ?, address = ? WHERE id = ?");
                     $stmt->execute([$chapter_username, $chapter_name, $chapter_email, password_hash($chapter_password, PASSWORD_DEFAULT), $chapter_contact !== '' ? $chapter_contact : null, $chapter_location_type, $addressValidation['location_name'], $address_codes['region_code'], $address_codes['province_code'], $address_codes['citymun_code'], $address_codes['barangay_code'], $chapter_address !== '' ? $chapter_address : null, $chapter_id]);
                     $success_msg = "Red Cross chapter updated successfully.";
                 } else {

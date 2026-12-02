@@ -33,7 +33,7 @@ $guimaras_barangays = [
     'Sibunag' => ['Alegria', 'Ayangan', 'Bubog', 'Concordia Norte', 'Dasal', 'Inampologan', 'Maabay', 'Millan', 'Oracon Norte', 'Ravina', 'Sabang', 'San Isidro', 'Sebaste', 'Tanglad']
 ];
 
-$chapter_stmt = $pdo->prepare("SELECT id, username, password FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
+$chapter_stmt = $pdo->prepare("SELECT id, username, password, password_reset_required FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
 $chapter_stmt->execute([$_SESSION['username']]);
 $chapter = $chapter_stmt->fetch();
 $chapter_id = $chapter['id'] ?? null;
@@ -227,23 +227,13 @@ if ($is_verification_post) {
     } elseif ($entered_red_cross_password === '') {
         $verification_error = 'Red Cross password is required to view private user passwords.';
         $verified_donor_id = 0;
-    } elseif (!$chapter) {
+    } elseif (!$chapter || !empty($chapter['password_reset_required'])) {
         $verification_error = 'Unable to verify the Red Cross account.';
         $verified_donor_id = 0;
-    } elseif (
-        !password_verify($entered_red_cross_password, $chapter['password'])
-        && !hash_equals((string)$chapter['password'], $entered_red_cross_password)
-    ) {
+    } elseif (!password_verify($entered_red_cross_password, (string)$chapter['password'])) {
         $verification_error = 'Incorrect Red Cross password. Please try again.';
         $verified_donor_id = 0;
     } else {
-        if (!password_get_info((string)$chapter['password'])['algo']) {
-            $upgrade_stmt = $pdo->prepare("UPDATE chapters SET password = ? WHERE id = ?");
-            $upgrade_stmt->execute([
-                password_hash($entered_red_cross_password, PASSWORD_DEFAULT),
-                $chapter['id']
-            ]);
-        }
         $donor_access_stmt = $pdo->prepare("SELECT id FROM donors WHERE id = ? AND chapter_id = ? LIMIT 1");
         $donor_access_stmt->execute([$requested_donor_id, $chapter_id]);
         if (!$donor_access_stmt->fetchColumn()) {
@@ -261,8 +251,8 @@ if ($is_verification_post) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_update_donor_password'])) {
     $donor_id = (int)($_POST['donor_id'] ?? 0);
-    $new_password = trim((string)($_POST['new_password'] ?? ''));
-    $confirm_password = trim((string)($_POST['confirm_password'] ?? ''));
+    $new_password = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
+    $confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
 
     $red_cross_verified = $donor_id > 0
         && $verified_donor_id === $donor_id
@@ -286,7 +276,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_update_donor_p
     } else {
         try {
             $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
-            $update_stmt = $pdo->prepare("UPDATE donors SET password = ? WHERE id = ? AND chapter_id = ?");
+            $update_stmt = $pdo->prepare("UPDATE donors SET password = ?, password_reset_required = 0 WHERE id = ? AND chapter_id = ?");
             $update_stmt->execute([$hashed_password, $donor_id, $chapter_id]);
 
             if ($update_stmt->rowCount() > 0) {
@@ -307,7 +297,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_update_donor_p
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_add_donor'])) {
     // 1. Account Credentials
     $username   = trim($_POST['username'] ?? '');
-    $password   = $_POST['password'] ?? '';
+    $password   = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
     // 2. Personal Data
     $surname     = trim($_POST['surname'] ?? '');
