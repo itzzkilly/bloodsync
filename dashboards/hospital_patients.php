@@ -9,6 +9,7 @@ if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'hospital') {
 }
 
 require_once "../config/db.php";
+require_once "../includes/blood_request_helpers.php";
 
 $username = $_SESSION['username'];
 $page_title = "Hospital Patients";
@@ -27,7 +28,8 @@ try {
     }
 
     if ($hospital_id > 0) {
-        $patient_stmt = $pdo->prepare("SELECT r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.municipality, r.barangay, r.created_at, COUNT(bu.id) AS transfused_units FROM hospital_patient_requests r LEFT JOIN blood_units bu ON bu.hospital_patient_request_id = r.id WHERE r.hospital_id = ? GROUP BY r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.municipality, r.barangay, r.created_at ORDER BY r.created_at DESC");
+        bloodsync_ensure_hospital_patient_request_schema($pdo);
+        $patient_stmt = $pdo->prepare("SELECT r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.urgency, r.municipality, r.barangay, r.created_at, COUNT(bu.id) AS transfused_units FROM hospital_patient_requests r LEFT JOIN blood_units bu ON bu.hospital_patient_request_id = r.id WHERE r.hospital_id = ? GROUP BY r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.urgency, r.municipality, r.barangay, r.created_at ORDER BY r.created_at DESC");
         $patient_stmt->execute([$hospital_id]);
         $patient_requests = $patient_stmt->fetchAll();
     }
@@ -63,13 +65,14 @@ include_once "../includes/header.php";
                         <th style="padding:12px 16px;">Barangay</th>
                         <th style="padding:12px 16px;">Blood Type</th>
                         <th style="padding:12px 16px;">Component</th>
+                        <th style="padding:12px 16px;">Urgency</th>
                         <th style="padding:12px 16px;">Units Recorded / Needed</th>
                         <th style="padding:12px 16px;">Request Date</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($patient_requests)): ?>
-                        <tr><td colspan="9" style="padding:24px; text-align:center; color:#64748b;">No patient blood requests recorded.</td></tr>
+                        <tr><td colspan="10" style="padding:24px; text-align:center; color:#64748b;">No patient blood requests recorded.</td></tr>
                     <?php else: foreach ($patient_requests as $patient): ?>
                         <tr style="border-bottom:1px solid #f1f5f9;">
                             <td style="padding:11px 16px; font-weight:700; color:#0f172a;"><?php echo htmlspecialchars($patient['patient_name']); ?></td>
@@ -79,6 +82,7 @@ include_once "../includes/header.php";
                             <td style="padding:11px 16px;"><?php echo htmlspecialchars($patient['barangay']); ?></td>
                             <td style="padding:11px 16px; font-weight:800; color:#8b0000;"><?php echo htmlspecialchars($patient['blood_type']); ?></td>
                             <td style="padding:11px 16px;"><?php echo htmlspecialchars($patient['component'] ?? 'Whole Blood'); ?></td>
+                            <td style="padding:11px 16px;"><span style="padding:3px 8px; border-radius:10px; font-size:11px; font-weight:700; background:<?php echo ($patient['urgency'] ?? 'Routine') === 'Emergency' ? '#fee2e2' : '#e2e8f0'; ?>; color:<?php echo ($patient['urgency'] ?? 'Routine') === 'Emergency' ? '#991b1b' : '#475569'; ?>;"><?php echo htmlspecialchars($patient['urgency'] ?? 'Routine'); ?></span></td>
                             <td style="padding:11px 16px;"><?php echo (int)$patient['transfused_units']; ?> / <?php echo (int)$patient['quantity']; ?></td>
                             <td style="padding:11px 16px; color:#64748b;"><?php echo htmlspecialchars(bloodsync_format_date($patient['created_at'] ?? null, true)); ?></td>
                         </tr>

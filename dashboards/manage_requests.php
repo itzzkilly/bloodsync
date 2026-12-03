@@ -56,6 +56,7 @@ if ($user_role === 'hospital') {
         $error_msg = "Hospital record not found.";
     } else {
         $hospital_id = $hospital['id'];
+        bloodsync_ensure_hospital_patient_request_schema($pdo);
         // Use assigned chapter_id instead of chapter_username string
         $hospital_chapter_id = $hospital['chapter_id'] ?? $chapter_id;
         if (!empty($hospital['chapter_id'])) {
@@ -92,6 +93,7 @@ if ($user_role === 'hospital') {
             }
         } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_patient_request') {
             try {
+                $urgency = $_POST['urgency'] ?? 'Routine';
                 $addressCodes = [
                     'region_code' => trim($_POST['region_code'] ?? ''),
                     'province_code' => trim($_POST['province_code'] ?? ''),
@@ -113,7 +115,8 @@ if ($user_role === 'hospital') {
                     $_POST['component'] ?? 'Whole Blood',
                     $_POST['patient_number'] ?? '',
                     $_POST['room_number'] ?? '',
-                    $addressCodes
+                    $addressCodes,
+                    $urgency
                 );
                 header("Location: manage_requests.php?patient_request=1");
                 exit();
@@ -252,7 +255,7 @@ if ($user_role === 'hospital') {
 
         $patient_requests = [];
         try {
-            $stmt = $pdo->prepare("SELECT r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.municipality, r.barangay, r.created_at, SUM(CASE WHEN bu.status = 'Transfused' THEN 1 ELSE 0 END) AS transfused_units, SUM(CASE WHEN bu.status IN ('Delivered', 'Transfused') THEN 1 ELSE 0 END) AS received_units, GROUP_CONCAT(CASE WHEN bu.status IN ('Delivered', 'Transfused') THEN bu.serial_number END ORDER BY bu.serial_number SEPARATOR ',') AS serial_numbers FROM hospital_patient_requests r LEFT JOIN blood_units bu ON bu.hospital_patient_request_id = r.id WHERE r.hospital_id = ? GROUP BY r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.municipality, r.barangay, r.created_at ORDER BY r.created_at DESC");
+            $stmt = $pdo->prepare("SELECT r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.urgency, r.municipality, r.barangay, r.created_at, SUM(CASE WHEN bu.status = 'Transfused' THEN 1 ELSE 0 END) AS transfused_units, SUM(CASE WHEN bu.status IN ('Delivered', 'Transfused') THEN 1 ELSE 0 END) AS received_units, GROUP_CONCAT(CASE WHEN bu.status IN ('Delivered', 'Transfused') THEN bu.serial_number END ORDER BY bu.serial_number SEPARATOR ',') AS serial_numbers FROM hospital_patient_requests r LEFT JOIN blood_units bu ON bu.hospital_patient_request_id = r.id WHERE r.hospital_id = ? GROUP BY r.id, r.patient_name, r.patient_number, r.room_number, r.blood_type, r.quantity, r.component, r.urgency, r.municipality, r.barangay, r.created_at ORDER BY r.created_at DESC");
             $stmt->execute([$hospital_id]);
             $patient_requests = $stmt->fetchAll();
         } catch (PDOException $e) { $patient_requests = []; }
@@ -328,6 +331,12 @@ if ($user_role === 'hospital') {
                 <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Blood component
                     <select name="component" required style="display:block; width:100%; margin-top:4px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
                         <?php foreach (bloodsync_request_components() as $component_option): ?><option value="<?php echo htmlspecialchars($component_option); ?>"><?php echo htmlspecialchars($component_option); ?></option><?php endforeach; ?>
+                    </select>
+                </label>
+                <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Request urgency
+                    <select name="urgency" required style="display:block; width:100%; margin-top:4px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
+                        <option value="Routine" selected>Routine</option>
+                        <option value="Emergency">Emergency</option>
                     </select>
                 </label>
                 <label style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase;">Region
@@ -495,11 +504,11 @@ if ($user_role === 'hospital') {
         <h3 style="margin:0 0 12px; font-size:16px; font-weight:800; color:#0f172a;">Hospital Patient Requests</h3>
         <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto; margin-bottom:24px;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
-                <thead><tr style="background:#f8fafc; text-transform:uppercase; font-size:12px; color:#475569;"><th style="padding:10px 14px;">Patient</th><th style="padding:10px 14px;">Patient #</th><th style="padding:10px 14px;">Room #</th><th style="padding:10px 14px;">Municipality</th><th style="padding:10px 14px;">Barangay</th><th style="padding:10px 14px;">Type</th><th style="padding:10px 14px;">Component</th><th style="padding:10px 14px;">Units recorded / requested</th><th style="padding:10px 14px;">Action</th></tr></thead>
+                <thead><tr style="background:#f8fafc; text-transform:uppercase; font-size:12px; color:#475569;"><th style="padding:10px 14px;">Patient</th><th style="padding:10px 14px;">Patient #</th><th style="padding:10px 14px;">Room #</th><th style="padding:10px 14px;">Municipality</th><th style="padding:10px 14px;">Barangay</th><th style="padding:10px 14px;">Type</th><th style="padding:10px 14px;">Component</th><th style="padding:10px 14px;">Urgency</th><th style="padding:10px 14px;">Units recorded / requested</th><th style="padding:10px 14px;">Action</th></tr></thead>
                 <tbody>
-                    <?php if (!$patient_requests): ?><tr><td colspan="9" style="padding:16px; text-align:center; color:#64748b;">No patient requests recorded.</td></tr>
+                    <?php if (!$patient_requests): ?><tr><td colspan="10" style="padding:16px; text-align:center; color:#64748b;">No patient requests recorded.</td></tr>
                     <?php else: foreach ($patient_requests as $patient_request): ?>
-                        <tr style="border-top:1px solid #f1f5f9;"><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['patient_name']); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['patient_number'] ?? '—'); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['room_number'] ?? '—'); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['municipality']); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['barangay']); ?></td><td style="padding:10px 14px; font-weight:700;"><?php echo htmlspecialchars($patient_request['blood_type']); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['component'] ?? 'Whole Blood'); ?></td><td style="padding:10px 14px;"><?php echo (int)$patient_request['transfused_units']; ?> / <?php echo (int)$patient_request['quantity']; ?></td><td style="padding:10px 14px;"><button type="button" onclick='showPatientRequestDetails(<?php echo json_encode([
+                        <tr style="border-top:1px solid #f1f5f9;"><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['patient_name']); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['patient_number'] ?? '—'); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['room_number'] ?? '—'); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['municipality']); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['barangay']); ?></td><td style="padding:10px 14px; font-weight:700;"><?php echo htmlspecialchars($patient_request['blood_type']); ?></td><td style="padding:10px 14px;"><?php echo htmlspecialchars($patient_request['component'] ?? 'Whole Blood'); ?></td><td style="padding:10px 14px;"><span style="padding:3px 8px; border-radius:10px; font-size:11px; font-weight:700; background:<?php echo ($patient_request['urgency'] ?? 'Routine') === 'Emergency' ? '#fee2e2' : '#e2e8f0'; ?>; color:<?php echo ($patient_request['urgency'] ?? 'Routine') === 'Emergency' ? '#991b1b' : '#475569'; ?>;"><?php echo htmlspecialchars($patient_request['urgency'] ?? 'Routine'); ?></span></td><td style="padding:10px 14px;"><?php echo (int)$patient_request['transfused_units']; ?> / <?php echo (int)$patient_request['quantity']; ?></td><td style="padding:10px 14px;"><button type="button" onclick='showPatientRequestDetails(<?php echo json_encode([
                             'name' => $patient_request['patient_name'],
                             'patient_number' => $patient_request['patient_number'] ?? '',
                             'room_number' => $patient_request['room_number'] ?? '',
@@ -507,6 +516,7 @@ if ($user_role === 'hospital') {
                             'barangay' => $patient_request['barangay'],
                             'blood_type' => $patient_request['blood_type'],
                             'component' => $patient_request['component'] ?? 'Whole Blood',
+                            'urgency' => $patient_request['urgency'] ?? 'Routine',
                             'status' => (int)$patient_request['transfused_units'] >= (int)$patient_request['quantity'] ? 'Transfused' : ((int)$patient_request['received_units'] >= (int)$patient_request['quantity'] ? 'Received' : ((int)$patient_request['received_units'] > 0 ? 'Partially Received' : 'Pending')),
                             'serial_numbers' => array_values(array_filter(explode(',', $patient_request['serial_numbers'] ?? ''))),
                             'transfused_units' => $patient_request['transfused_units'],

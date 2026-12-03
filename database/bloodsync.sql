@@ -691,6 +691,7 @@ CREATE TABLE `hospital_patient_requests` (
   `blood_type` varchar(3) NOT NULL,
   `quantity` int(11) NOT NULL,
   `component` varchar(100) NOT NULL DEFAULT 'Whole Blood',
+  `urgency` enum('Routine','Emergency') NOT NULL DEFAULT 'Routine',
   `municipality` varchar(150) NOT NULL,
   `barangay` varchar(150) NOT NULL DEFAULT '',
   `region_code` varchar(10) DEFAULT NULL,
