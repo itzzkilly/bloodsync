@@ -493,4 +493,50 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
             }
         }
     });
+
+    function bloodsyncMakeTablesScrollable(root) {
+        var tables = [];
+        if (root.nodeType === 1 && root.matches('table')) {
+            tables.push(root);
+        }
+        if (root.querySelectorAll) {
+            tables = tables.concat(Array.from(root.querySelectorAll('table')));
+        }
+
+        tables.forEach(function(table) {
+            var parent = table.parentElement;
+            if (parent && parent.classList.contains('bloodsync-table-scroll')) {
+                return;
+            }
+            if (parent && parent.tagName === 'DIV' && parent.children.length === 1 && parent.children[0] === table) {
+                parent.classList.add('bloodsync-table-scroll');
+                return;
+            }
+
+            var wrapper = document.createElement('div');
+            wrapper.className = 'bloodsync-table-scroll';
+            table.parentNode.insertBefore(wrapper, table);
+            wrapper.appendChild(table);
+        });
+    }
+
+    function bloodsyncInitializeTableScrolling() {
+        bloodsyncMakeTablesScrollable(document.body);
+        var tableObserver = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+                mutation.addedNodes.forEach(function(node) {
+                    if (node.nodeType === 1) {
+                        bloodsyncMakeTablesScrollable(node);
+                    }
+                });
+            });
+        });
+        tableObserver.observe(document.body, {childList: true, subtree: true});
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bloodsyncInitializeTableScrolling);
+    } else {
+        bloodsyncInitializeTableScrolling();
+    }
 </script>
