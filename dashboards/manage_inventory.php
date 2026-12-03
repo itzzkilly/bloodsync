@@ -277,7 +277,7 @@ include_once "../includes/header.php";
             </div>
             <div id="inventoryFilterCount" aria-live="polite" style="grid-column:1/-1; color:#64748b; font-size:12px;"></div>
         </div>
-        <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; max-height: 420px; overflow: auto;">
+        <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; height: 360px; overflow-x: auto; overflow-y: auto;">
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
                 <thead style="position:sticky; top:0; z-index:1;">
                     <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; color: #475569; text-transform: uppercase; font-size: 12px;">
