@@ -17,32 +17,34 @@ bloodsync_ensure_critical_stock_schema($pdo);
 bloodsync_ensure_donation_approval_schema($pdo);
 
 $username = $_SESSION['username'];
-$chapter_id = (int)($_SESSION['chapter_id'] ?? 0);
-$chapter_name = ucfirst($username) . ' Chapter';
+$chapter_id = 0;
+$chapter_name = '';
 $dashboard_error = "";
 
 try {
-    $chapter_stmt = $pdo->prepare("SELECT id, chapter_name FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
+    $chapter_stmt = $pdo->prepare("SELECT id, chapter_name FROM chapters WHERE username = ? LIMIT 1");
     $chapter_stmt->execute([$username]);
     $chapter = $chapter_stmt->fetch(PDO::FETCH_ASSOC);
     if ($chapter) {
         $chapter_id = (int)$chapter['id'];
         $chapter_name = $chapter['chapter_name'];
         $_SESSION['chapter_id'] = $chapter_id;
-    } elseif ($chapter_id <= 0) {
+    } else {
         $dashboard_error = "Unable to identify this chapter. Please contact the system administrator.";
     }
 } catch (PDOException $e) {
+    $chapter_id = 0;
     $dashboard_error = "Unable to load chapter information. Please try again later.";
 }
 
+$chapter_name = $chapter_name !== '' ? $chapter_name : 'Chapter';
 $page_title = "Red Cross " . $chapter_name . " Dashboard";
 
 // Fetch Blood Group Availability
 $blood_counts = ['A+' => 0, 'A-' => 0, 'B+' => 0, 'B-' => 0, 'AB+' => 0, 'AB-' => 0, 'O+' => 0, 'O-' => 0];
 if ($chapter_id > 0) {
     try {
-        $stmt = $pdo->prepare("SELECT blood_type, COUNT(*) AS total FROM blood_units WHERE chapter_id = ? AND status = 'Available' GROUP BY blood_type");
+        $stmt = $pdo->prepare("SELECT blood_type, COUNT(*) AS total FROM blood_units WHERE chapter_id = ? AND status = 'Available' AND expiration_date IS NOT NULL AND expiration_date >= CURDATE() GROUP BY blood_type");
         $stmt->execute([$chapter_id]);
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             if (array_key_exists($row['blood_type'], $blood_counts)) {
@@ -54,8 +56,9 @@ if ($chapter_id > 0) {
     }
 }
 
-// Low Stock Alert Threshold Definition
-$low_stock_threshold = 10;
+// Keep the existing critical threshold and distinguish nearby low stock.
+$critical_stock_threshold = 10;
+$low_stock_threshold = 20;
 
 // Calculate total overall units available
 $total_available_units = array_sum($blood_counts);
@@ -76,7 +79,7 @@ if ($chapter_id > 0) {
         $approved_units_stmt = $pdo->prepare("
             SELECT COUNT(*)
             FROM blood_units bu
-            JOIN donation_records dr ON dr.id = bu.donation_record_id
+            JOIN donation_records dr ON dr.id = bu.donation_record_id AND dr.chapter_id = bu.chapter_id
             WHERE bu.chapter_id = ? AND dr.approval_status = 'Approved'
               AND bu.status = 'Available' AND bu.expiration_date IS NOT NULL
               AND bu.expiration_date >= CURDATE()
@@ -93,7 +96,7 @@ if ($chapter_id > 0) {
                        dr.blood_unit_serial_number
                    ) AS serial_numbers
             FROM donation_records dr
-            JOIN donors d ON d.id = dr.donor_id
+            JOIN donors d ON d.id = dr.donor_id AND d.chapter_id = dr.chapter_id
             WHERE dr.chapter_id = ? AND dr.approval_status = 'Pending Approval'
             ORDER BY dr.created_at DESC, dr.id DESC
             LIMIT 5
@@ -108,11 +111,20 @@ if ($chapter_id > 0) {
 
 // Fetch Active Requests
 $recent_requests = [];
+$urgent_requests = [];
+$active_requisition_count = 0;
 if ($chapter_id > 0) {
     try {
-        $stmt = $pdo->prepare("SELECT r.*, h.hospital_name, (SELECT COALESCE(SUM(bru.quantity), 0) FROM blood_request_units bru WHERE bru.request_id = r.id) AS approved_units FROM blood_requests r LEFT JOIN hospitals h ON h.id = r.hospital_id WHERE r.chapter_id = ? AND r.status IN ('Pending', 'Partially Approved') ORDER BY r.created_at DESC");
+        $stmt = $pdo->prepare("SELECT r.*, h.hospital_name, (SELECT COALESCE(SUM(bru.quantity), 0) FROM blood_request_units bru WHERE bru.request_id = r.id) AS approved_units FROM blood_requests r LEFT JOIN hospitals h ON h.id = r.hospital_id AND h.chapter_id = r.chapter_id WHERE r.chapter_id = ? AND r.status IN ('Pending', 'Partially Approved', 'Approved', 'Shipped') ORDER BY r.created_at DESC");
         $stmt->execute([$chapter_id]);
         $recent_requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $active_requisition_count = count($recent_requests);
+        $urgent_requests = array_values(array_filter(
+            $recent_requests,
+            static function (array $request): bool {
+                return ($request['urgency'] ?? '') === 'Emergency';
+            }
+        ));
     } catch (PDOException $e) {
         $dashboard_error = "Unable to load hospital requests. Please try again later.";
     }
@@ -133,14 +145,20 @@ if ($chapter_id > 0) {
                    a.stock_deficit, a.alert_status, a.triggered_at, h.hospital_name
             FROM critical_stock_alerts a
             JOIN hospitals h ON h.id = a.hospital_id
-            WHERE a.red_cross_chapter_id = ? AND a.alert_status IN ('Active', 'Acknowledged')
+            WHERE a.red_cross_chapter_id = ? AND h.chapter_id = ?
+              AND a.alert_status IN ('Active', 'Acknowledged')
             ORDER BY a.triggered_at DESC, a.alert_id DESC
-            LIMIT 10
         ");
-        $alerts_stmt->execute([$chapter_id]);
+        $alerts_stmt->execute([$chapter_id, $chapter_id]);
         $hospital_critical_alerts = $alerts_stmt->fetchAll(PDO::FETCH_ASSOC);
-        $alert_count_stmt = $pdo->prepare("SELECT COUNT(*) FROM critical_stock_alerts WHERE red_cross_chapter_id = ? AND alert_status IN ('Active', 'Acknowledged')");
-        $alert_count_stmt->execute([$chapter_id]);
+        $alert_count_stmt = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM critical_stock_alerts a
+            JOIN hospitals h ON h.id = a.hospital_id
+            WHERE a.red_cross_chapter_id = ? AND h.chapter_id = ?
+              AND a.alert_status IN ('Active', 'Acknowledged')
+        ");
+        $alert_count_stmt->execute([$chapter_id, $chapter_id]);
         $hospital_critical_alert_count = (int)$alert_count_stmt->fetchColumn();
     } catch (Throwable $e) {
         error_log('Chapter hospital critical stock alerts failed: ' . $e->getMessage());
@@ -193,7 +211,7 @@ include_once "../includes/header.php";
         </div>
         <div style="background: #ffffff; border-radius: 8px; padding: 18px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
             <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block;">Active Requisitions</span>
-            <span style="font-size: 24px; font-weight: 800; color: #8b0000; margin-top: 4px; display: block;"><?php echo count($recent_requests); ?> <span style="font-size: 12px; font-weight: 600; color: #64748b;">Pending</span></span>
+            <span style="font-size: 24px; font-weight: 800; color: #8b0000; margin-top: 4px; display: block;"><?php echo $active_requisition_count; ?> <span style="font-size: 12px; font-weight: 600; color: #64748b;">Active</span></span>
         </div>
         <div style="background:#fff; border-radius:8px; padding:18px; border:1px solid #e2e8f0; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
             <span style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; display:block;">Hospital Stock Alerts</span>
@@ -209,7 +227,7 @@ include_once "../includes/header.php";
             <h3 style="margin:0; font-size:16px; font-weight:800; color:#0f172a;">Pending Donated Blood</h3>
             <a href="donation_approvals.php" style="font-size:12px; color:#8b0000; text-decoration:none; font-weight:700;">Review Donations →</a>
         </div>
-        <div style="background:#fff; border-radius:8px; border:1px solid #e2e8f0; overflow-x:auto;">
+        <div style="background:#fff; border-radius:8px; border:1px solid #e2e8f0; max-height:300px; overflow:auto;">
             <table style="width:100%; min-width:750px; border-collapse:collapse; text-align:left; font-size:12px;">
                 <thead><tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; text-transform:uppercase; font-size:10px;">
                     <th style="padding:10px 12px;">Donation ID</th><th style="padding:10px 12px;">Donor</th><th style="padding:10px 12px;">Blood Type / Component</th><th style="padding:10px 12px;">Serial Number(s)</th><th style="padding:10px 12px;">Donation Date</th><th style="padding:10px 12px;">Units</th><th style="padding:10px 12px;">Action</th>
@@ -242,17 +260,18 @@ include_once "../includes/header.php";
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;">
             <?php foreach ($blood_counts as $type => $units): ?>
-                <?php 
-                    $is_critical = $units < $low_stock_threshold; 
-                    $bg_color = $is_critical ? '#fef2f2' : '#ffffff';
-                    $border_color = $is_critical ? '#fca5a5' : '#e2e8f0';
-                    $badge_color = $is_critical ? '#dc2626' : '#16a34a';
+                <?php
+                    $is_critical = $units < $critical_stock_threshold;
+                    $is_low = !$is_critical && $units < $low_stock_threshold;
+                    $bg_color = $is_critical ? '#fef2f2' : ($is_low ? '#fffbeb' : '#ffffff');
+                    $border_color = $is_critical ? '#fca5a5' : ($is_low ? '#fcd34d' : '#e2e8f0');
+                    $badge_color = $is_critical ? '#dc2626' : ($is_low ? '#b45309' : '#16a34a');
                 ?>
                 <div style="background: <?php echo $bg_color; ?>; border: 1px solid <?php echo $border_color; ?>; border-radius: 8px; padding: 16px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
                     <span style="display: inline-block; font-size: 14px; font-weight: 800; color: #8b0000; background: #fee2e2; width: 36px; height: 36px; line-height: 36px; border-radius: 50%; margin-bottom: 8px;"><?php echo $type; ?></span>
                     <div style="font-size: 22px; font-weight: 800; color: #0f172a;"><?php echo $units; ?></div>
                     <span style="font-size: 11px; font-weight: 700; color: <?php echo $badge_color; ?>;">
-                        <?php echo $is_critical ? 'Critical Stock' : 'Sufficient'; ?>
+                        <?php echo $is_critical ? 'Critical Stock' : ($is_low ? 'Low Stock' : 'Sufficient'); ?>
                     </span>
                 </div>
             <?php endforeach; ?>
@@ -265,7 +284,7 @@ include_once "../includes/header.php";
             <h3 style="margin:0; font-size:16px; font-weight:800; color:#0f172a;">Hospital Critical Stock Alerts</h3>
             <a href="critical_stock_alerts.php" style="font-size:12px; color:#8b0000; text-decoration:none; font-weight:700;">View Alert History →</a>
         </div>
-        <div style="background:#fff; border-radius:8px; border:1px solid #e2e8f0; overflow-x:auto;">
+        <div style="background:#fff; border-radius:8px; border:1px solid #e2e8f0; max-height:340px; overflow:auto;">
             <table style="width:100%; min-width:850px; border-collapse:collapse; text-align:left; font-size:12px;">
                 <thead><tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; text-transform:uppercase; font-size:10px;">
                     <th style="padding:11px 14px;">Hospital</th><th style="padding:11px 14px;">Blood Type / Component</th><th style="padding:11px 14px;">Current / Buffer</th><th style="padding:11px 14px;">Deficit</th><th style="padding:11px 14px;">Triggered</th><th style="padding:11px 14px;">Status</th><th style="padding:11px 14px;">Action</th>
@@ -289,14 +308,14 @@ include_once "../includes/header.php";
         </div>
     </div>
 
-    <!-- RECENT BLOOD REQUESTS -->
+    <!-- ACTIVE EMERGENCY BLOOD REQUESTS -->
     <div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0f172a;">Urgent Hospital Blood Requests</h3>
             <a href="manage_requests.php" style="font-size: 12px; color: #8b0000; text-decoration: none; font-weight: 700;">View All Requisitions →</a>
         </div>
 
-        <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; max-height:340px; overflow:auto; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
                 <thead>
                     <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; color: #475569; font-size: 12px; text-transform: uppercase;">
@@ -304,19 +323,21 @@ include_once "../includes/header.php";
                         <th style="padding: 14px 18px;">Medical Facility</th>
                         <th style="padding: 14px 18px;">Blood Group</th>
                         <th style="padding: 14px 18px;">Units</th>
+                        <th style="padding: 14px 18px;">Date</th>
                         <th style="padding: 14px 18px;">Urgency</th>
                         <th style="padding: 14px 18px;">Status</th>
                         <th style="padding: 14px 18px; text-align: center;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (!empty($recent_requests)): ?>
-                        <?php foreach ($recent_requests as $req): ?>
+                    <?php if (!empty($urgent_requests)): ?>
+                        <?php foreach ($urgent_requests as $req): ?>
                             <tr style="border-bottom: 1px solid #f1f5f9;">
                                 <td style="padding: 14px 18px; font-weight: 800; color: #334155;">#REQ-<?php echo htmlspecialchars($req['id']); ?></td>
                                 <td style="padding: 14px 18px; font-weight: 600; color: #0f172a;"><?php echo htmlspecialchars($req['hospital_name'] ?? 'Partner Hospital'); ?></td>
                                 <td style="padding: 14px 18px;"><span style="background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 12px; font-weight: 800; font-size: 12px;"><?php echo htmlspecialchars($req['blood_type']); ?></span></td>
                                 <td style="padding: 14px 18px; font-weight: 700;"><?php echo (int)$req['units']; ?> requested / <?php echo (int)$req['approved_units']; ?> approved</td>
+                                <td style="padding: 14px 18px;"><?php echo htmlspecialchars(bloodsync_format_date($req['created_at'] ?? null, true)); ?></td>
                                 <td style="padding: 14px 18px;">
                                     <?php if (($req['urgency'] ?? '') === 'Emergency'): ?>
                                         <span style="color: #dc2626; font-weight: 800;">⚠️ Emergency</span>
@@ -325,7 +346,16 @@ include_once "../includes/header.php";
                                     <?php endif; ?>
                                 </td>
                                 <td style="padding: 14px 18px;">
-                                    <span style="background: <?php echo $req['status'] === 'Partially Approved' ? '#ffedd5' : '#fef3c7'; ?>; color: <?php echo $req['status'] === 'Partially Approved' ? '#9a3412' : '#92400e'; ?>; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;"><?php echo htmlspecialchars($req['status']); ?></span>
+                                    <?php
+                                        $request_status_colors = [
+                                            'Pending' => ['#fef3c7', '#92400e'],
+                                            'Partially Approved' => ['#ffedd5', '#9a3412'],
+                                            'Approved' => ['#dbeafe', '#1d4ed8'],
+                                            'Shipped' => ['#ede9fe', '#6d28d9'],
+                                        ];
+                                        [$status_background, $status_foreground] = $request_status_colors[$req['status']] ?? ['#f1f5f9', '#475569'];
+                                    ?>
+                                    <span style="background: <?php echo $status_background; ?>; color: <?php echo $status_foreground; ?>; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;"><?php echo htmlspecialchars($req['status']); ?></span>
                                 </td>
                                 <td style="padding: 14px 18px; text-align: center;">
                                     <a href="process_request.php?id=<?php echo (int)$req['id']; ?>" style="background: #8b0000; color: #ffffff; text-decoration: none; padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 700;">Process Requisition</a>
@@ -334,7 +364,7 @@ include_once "../includes/header.php";
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="7" style="padding: 24px; text-align: center; color: #64748b;">No active blood requests found in system queue.</td>
+                            <td colspan="8" style="padding: 24px; text-align: center; color: #64748b;">No active emergency hospital requisitions for this chapter.</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>

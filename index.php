@@ -11,10 +11,8 @@ if (isset($_SESSION['username'])) {
         header("Location: dashboards/prc_admin.php");
     } elseif ($role === 'hospital') {
         header("Location: dashboards/hospital.php");
-    } elseif ($role === 'chapter' && strtolower($_SESSION['username']) === 'guimaras') {
-        header("Location: dashboards/guimaras.php");
     } elseif ($role === 'chapter') {
-        header("Location: dashboards/iloilo.php");
+        header("Location: dashboards/guimaras.php");
     } else {
         header("Location: dashboards/donor.php");
     }

@@ -46,9 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $destination = "dashboards/prc_admin.php";
         } elseif ($role === 'chapter') {
             $_SESSION['chapter_id'] = (int)$account['id'];
-            $destination = strtolower($account['username']) === 'guimaras'
-                ? "dashboards/guimaras.php"
-                : "dashboards/iloilo.php";
+            $destination = "dashboards/guimaras.php";
         } elseif ($role === 'hospital') {
             $_SESSION['hospital_id'] = (int)$account['id'];
             $_SESSION['hospital_name'] = $account['hospital_name'];

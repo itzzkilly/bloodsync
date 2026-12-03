@@ -47,17 +47,11 @@ if ($project_root && $caller_dir) {
 }
 
 // Determine correct home link based on user role
-// BUGFIX: this always sent every "chapter" role user to guimaras.php,
-// including the Iloilo (or any other) chapter account — which, combined
-// with guimaras.php's stricter access check, would send them straight
-// into an "Unauthorized access" bounce. Route by the specific account.
 $home_link = $base_path . 'dashboards/donor.php'; // Default
 if ($user_role === 'prc_admin') {
     $home_link = $base_path . 'dashboards/prc_admin.php';
 } elseif ($user_role === 'chapter') {
-    $home_link = (strtolower($_SESSION['username'] ?? '') === 'guimaras')
-        ? $base_path . 'dashboards/guimaras.php'
-        : $base_path . 'dashboards/iloilo.php';
+    $home_link = $base_path . 'dashboards/guimaras.php';
 } elseif ($user_role === 'hospital') {
     $home_link = $base_path . 'dashboards/hospital.php';
 }

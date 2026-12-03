@@ -15,7 +15,7 @@ $page_title = "Notifications";
 // Set Home Page destination based on user role
 $dashboard_url = "dashboards/donor.php";
 if ($user_role === 'chapter') {
-    $dashboard_url = strtolower($username) === 'guimaras' ? "dashboards/guimaras.php" : "dashboards/iloilo.php";
+    $dashboard_url = "dashboards/guimaras.php";
 } elseif ($user_role === 'hospital') {
     $dashboard_url = "dashboards/hospital.php";
 }
