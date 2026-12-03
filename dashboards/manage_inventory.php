@@ -242,6 +242,10 @@ include_once "../includes/header.php";
         ?>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; padding:14px; margin-bottom:12px; background:#fff; border:1px solid #e2e8f0; border-radius:8px;">
             <div>
+                <label for="inventoryFilterSerialNumber" style="display:block; margin-bottom:4px; color:#475569; font-size:11px; font-weight:700;">Serial Number</label>
+                <input type="search" id="inventoryFilterSerialNumber" placeholder="Search serial number" autocomplete="off" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+            </div>
+            <div>
                 <label for="inventoryFilterBloodType" style="display:block; margin-bottom:4px; color:#475569; font-size:11px; font-weight:700;">Blood Type</label>
                 <select id="inventoryFilterBloodType" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
                     <option value="">All blood types</option>
@@ -297,7 +301,7 @@ include_once "../includes/header.php";
                     $days_left = $b['expiration_date'] ? (strtotime($b['expiration_date']) - strtotime(date('Y-m-d'))) / 86400 : null;
                     $expiring_soon = $days_left !== null && $days_left >= 0 && $days_left <= 7 && $b['status'] === 'Available';
                 ?>
-                    <tr class="inventory-unit-row" data-blood-type="<?php echo htmlspecialchars($b['blood_type'], ENT_QUOTES, 'UTF-8'); ?>" data-component="<?php echo htmlspecialchars($b['component'], ENT_QUOTES, 'UTF-8'); ?>" data-collection-date="<?php echo htmlspecialchars($b['collection_date'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-status="<?php echo htmlspecialchars($b['status'], ENT_QUOTES, 'UTF-8'); ?>" style="border-bottom: 1px solid #f1f5f9; <?php echo $expiring_soon ? 'background:#fffbeb;' : ''; ?>">
+                    <tr class="inventory-unit-row" data-serial-number="<?php echo htmlspecialchars($b['serial_number'], ENT_QUOTES, 'UTF-8'); ?>" data-blood-type="<?php echo htmlspecialchars($b['blood_type'], ENT_QUOTES, 'UTF-8'); ?>" data-component="<?php echo htmlspecialchars($b['component'], ENT_QUOTES, 'UTF-8'); ?>" data-collection-date="<?php echo htmlspecialchars($b['collection_date'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-status="<?php echo htmlspecialchars($b['status'], ENT_QUOTES, 'UTF-8'); ?>" style="border-bottom: 1px solid #f1f5f9; <?php echo $expiring_soon ? 'background:#fffbeb;' : ''; ?>">
                         <td style="padding: 10px 16px; font-weight: 700;"><?php echo htmlspecialchars($b['serial_number']); ?></td>
                         <td style="padding: 10px 16px; font-weight: 700;"><?php echo htmlspecialchars($b['blood_type']); ?></td>
                         <td style="padding: 10px 16px;"><?php echo htmlspecialchars($b['component']); ?></td>
@@ -337,7 +341,7 @@ include_once "../includes/header.php";
                     </tr>
                 <?php endforeach; endif; ?>
                     <tr id="inventoryNoFilterResults" style="display:none;">
-                        <td colspan="7" style="padding:20px; text-align:center; color:#64748b;">No blood units match the selected filters.</td>
+                        <td colspan="7" style="padding:20px; text-align:center; color:#64748b;">No blood units match your search or filters.</td>
                     </tr>
                 </tbody>
             </table>
@@ -357,6 +361,7 @@ include_once "../includes/header.php";
     const filters = filterIds.map(function (id) {
         return document.getElementById(id);
     });
+    const serialSearch = document.getElementById('inventoryFilterSerialNumber');
     const rows = Array.from(document.querySelectorAll('.inventory-unit-row'));
     const noResults = document.getElementById('inventoryNoFilterResults');
     const count = document.getElementById('inventoryFilterCount');
@@ -365,10 +370,12 @@ include_once "../includes/header.php";
         const selected = filters.map(function (filter) {
             return filter.value;
         });
+        const serialQuery = serialSearch.value.trim().toLowerCase();
         let visibleCount = 0;
 
         rows.forEach(function (row) {
-            const matches = (!selected[0] || row.dataset.bloodType === selected[0]) &&
+            const matches = (!serialQuery || row.dataset.serialNumber.toLowerCase().includes(serialQuery)) &&
+                (!selected[0] || row.dataset.bloodType === selected[0]) &&
                 (!selected[1] || row.dataset.component === selected[1]) &&
                 (!selected[2] || row.dataset.collectionDate === selected[2]) &&
                 (!selected[3] || row.dataset.status === selected[3]);
@@ -383,7 +390,9 @@ include_once "../includes/header.php";
     filters.forEach(function (filter) {
         filter.addEventListener('change', applyInventoryFilters);
     });
+    serialSearch.addEventListener('input', applyInventoryFilters);
     document.getElementById('resetInventoryFilters').addEventListener('click', function () {
+        serialSearch.value = '';
         filters.forEach(function (filter) {
             filter.value = '';
         });
