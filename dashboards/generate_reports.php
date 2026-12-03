@@ -83,9 +83,9 @@ if ($user_role === 'chapter') {
 // 1. Donated Units
 try {
     $stmt = $pdo->prepare("
-        SELECT blood_type, COUNT(*) AS total 
-        FROM blood_units 
-        WHERE chapter_id = ? AND collected_at >= DATE_SUB(CURDATE(), $interval_sql) 
+        SELECT blood_type, COUNT(*) AS total
+        FROM blood_units
+        WHERE chapter_id = ? AND collected_at >= DATE_SUB(CURDATE(), $interval_sql)
         GROUP BY blood_type
     ");
     $stmt->execute([$chapter_id]);
@@ -98,9 +98,9 @@ try {
     // Fallback if schema uses donation_records table instead
     try {
         $stmt = $pdo->prepare("
-            SELECT blood_type, SUM(units) AS total 
-            FROM donation_records 
-            WHERE (chapter_id = ? OR chapter_username = ?) AND donation_date >= DATE_SUB(CURDATE(), $interval_sql) 
+            SELECT blood_type, SUM(units) AS total
+            FROM donation_records
+            WHERE (chapter_id = ? OR chapter_username = ?) AND donation_date >= DATE_SUB(CURDATE(), $interval_sql)
             GROUP BY blood_type
         ");
         $stmt->execute([$chapter_id, $username]);

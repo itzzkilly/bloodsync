@@ -1,9 +1,7 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
-// Chapter-only page. Both Guimaras and Iloilo (or any other registered
-// chapter) can manage their own inventory here — data is always scoped to
-// $_SESSION['username'] so chapters never see each other's stock.
+// Chapter-only page. Inventory units remain assigned to the authenticated chapter.
 if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'chapter') {
     echo "<script>alert('Unauthorized access. Please log in as a Red Cross Chapter.'); window.location='../index.php';</script>";
     exit();
@@ -12,6 +10,7 @@ if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'chapter') {
 require_once "../config/db.php";
 require_once "../includes/blood_request_helpers.php";
 require_once "../includes/blood_unit_helpers.php";
+require_once "../includes/address_helpers.php";
 
 $username   = $_SESSION['username'];
 $page_title = "Manage Inventory";
@@ -21,24 +20,38 @@ $low_stock_threshold = 10;
 $success_msg = "";
 $error_msg   = "";
 
-// Fetch numeric chapter ID to satisfy foreign key constraints
-$ch_stmt = $pdo->prepare("SELECT id FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
+// Resolve the chapter's province so inventory is shared only within that province.
+$ch_stmt = $pdo->prepare("SELECT id, chapter_name, location_type, location_name, region_code, province_code, citymun_code FROM chapters WHERE LOWER(username) = LOWER(?) LIMIT 1");
 $ch_stmt->execute([$username]);
-$chapter_id = $ch_stmt->fetchColumn();
+$chapter = $ch_stmt->fetch(PDO::FETCH_ASSOC);
+$chapter_id = $chapter ? (int)$chapter['id'] : 0;
+$region_code = $chapter['region_code'] ?? '';
+$province_code = $chapter['province_code'] ?? '';
+$chapter_location = $chapter
+    ? bloodsync_validate_chapter_location((string)($chapter['location_type'] ?? ''), [
+        'region_code' => $region_code,
+        'province_code' => $province_code,
+        'citymun_code' => $chapter['citymun_code'] ?? '',
+    ])
+    : ['valid' => false];
+$province_name = $chapter_location['valid']
+    ? $chapter_location['province_name']
+    : '';
 
-if (!$chapter_id) {
-    // Fallback if chapter row uses username directly as ID
-    $chapter_id = $username;
+if (!$chapter_location['valid']) {
+    $error_msg = "Your chapter's province is missing or invalid. Ask a PRC administrator to update the chapter's location before managing inventory.";
 }
 
 // Auto-expire serialized units whose expiration date has passed
-try {
-    $pdo->prepare("UPDATE blood_units SET status = 'Expired' WHERE (chapter_id = ? OR chapter_id = ?) AND status = 'Available' AND expiration_date IS NOT NULL AND expiration_date < CURDATE()")
-        ->execute([$chapter_id, $username]);
-} catch (PDOException $e) { /* table may not exist yet until migration runs */ }
+if ($chapter_location['valid']) {
+    try {
+        $pdo->prepare("UPDATE blood_units SET status = 'Expired' WHERE chapter_id IN (SELECT id FROM chapters WHERE region_code = ? AND province_code = ?) AND status = 'Available' AND expiration_date IS NOT NULL AND expiration_date < CURDATE()")
+            ->execute([$region_code, $province_code]);
+    } catch (PDOException $e) { /* table may not exist yet until migration runs */ }
+}
 
 // Handle actions
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chapter_location['valid']) {
     $action = $_POST['action'] ?? '';
 
     try {
@@ -71,8 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif ($action === 'dispose_stock') {
             $id = (int)($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare("UPDATE blood_units SET status = 'Disposed' WHERE id = ? AND (chapter_id = ? OR chapter_id = ?) AND status IN ('Available', 'Expired')");
-            $stmt->execute([$id, $chapter_id, $username]);
+            $stmt = $pdo->prepare("UPDATE blood_units SET status = 'Disposed' WHERE id = ? AND chapter_id IN (SELECT id FROM chapters WHERE region_code = ? AND province_code = ?) AND status IN ('Available', 'Expired')");
+            $stmt->execute([$id, $region_code, $province_code]);
             $success_msg = $stmt->rowCount() > 0 ? "Blood unit marked as disposed." : "This blood unit cannot be disposed in its current status.";
         }
     } catch (InvalidArgumentException $e) {
@@ -82,33 +95,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (RuntimeException $e) {
         $error_msg = $e->getMessage();
     }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $error_msg = "Inventory actions are unavailable until your chapter's province is configured.";
 }
 
 // Aggregate stock by blood type
 $blood_counts = array_fill_keys($blood_types, 0);
-try {
-    $stmt = $pdo->prepare("SELECT blood_type, COUNT(*) AS total FROM blood_units WHERE (chapter_id = ? OR chapter_id = ?) AND status = 'Available' GROUP BY blood_type");
-    $stmt->execute([$chapter_id, $username]);
-    while ($row = $stmt->fetch()) {
-        $blood_counts[$row['blood_type']] = (int)$row['total'];
-    }
-} catch (PDOException $e) { /* leave zeros if table doesn't exist yet */ }
+if ($chapter_location['valid']) {
+    try {
+        $stmt = $pdo->prepare("SELECT blood_type, COUNT(*) AS total FROM blood_units WHERE chapter_id IN (SELECT id FROM chapters WHERE region_code = ? AND province_code = ?) AND status = 'Available' GROUP BY blood_type");
+        $stmt->execute([$region_code, $province_code]);
+        while ($row = $stmt->fetch()) {
+            $blood_counts[$row['blood_type']] = (int)$row['total'];
+        }
+    } catch (PDOException $e) { /* leave zeros if table doesn't exist yet */ }
+}
 
 $component_stock = [];
-try {
-    $stmt = $pdo->prepare("SELECT blood_type, component, COUNT(*) AS total FROM blood_units WHERE (chapter_id = ? OR chapter_id = ?) AND status = 'Available' GROUP BY blood_type, component ORDER BY blood_type, component");
-    $stmt->execute([$chapter_id, $username]);
-    $component_stock = $stmt->fetchAll();
-} catch (PDOException $e) { $component_stock = []; }
+if ($chapter_location['valid']) {
+    try {
+        $stmt = $pdo->prepare("SELECT blood_type, component, COUNT(*) AS total FROM blood_units WHERE chapter_id IN (SELECT id FROM chapters WHERE region_code = ? AND province_code = ?) AND status = 'Available' GROUP BY blood_type, component ORDER BY blood_type, component");
+        $stmt->execute([$region_code, $province_code]);
+        $component_stock = $stmt->fetchAll();
+    } catch (PDOException $e) { $component_stock = []; }
+}
 
 
 // Individual serialized units (for expiration tracking / editing)
 $batches = [];
-try {
-    $stmt = $pdo->prepare("SELECT bu.*, d.full_name AS donor_name, d.prc_blood_donor_number AS donor_prc_number, d.contact_number AS donor_contact_number, d.email AS donor_email, d.perm_brgy AS donor_barangay, d.perm_town AS donor_municipality, d.perm_province AS donor_province FROM blood_units bu LEFT JOIN donors d ON d.id = bu.donor_id WHERE bu.chapter_id = ? OR bu.chapter_id = ? ORDER BY (bu.expiration_date IS NULL), bu.expiration_date ASC, bu.created_at DESC");
-    $stmt->execute([$chapter_id, $username]);
-    $batches = $stmt->fetchAll();
-} catch (PDOException $e) { $batches = []; }
+if ($chapter_location['valid']) {
+    try {
+        $stmt = $pdo->prepare("SELECT bu.*, c.chapter_name AS owner_chapter_name, d.full_name AS donor_name, d.prc_blood_donor_number AS donor_prc_number, d.contact_number AS donor_contact_number, d.email AS donor_email, d.perm_brgy AS donor_barangay, d.perm_town AS donor_municipality, d.perm_province AS donor_province FROM blood_units bu JOIN chapters c ON c.id = bu.chapter_id LEFT JOIN donors d ON d.id = bu.donor_id WHERE c.region_code = ? AND c.province_code = ? ORDER BY (bu.expiration_date IS NULL), bu.expiration_date ASC, bu.created_at DESC");
+        $stmt->execute([$region_code, $province_code]);
+        $batches = $stmt->fetchAll();
+    } catch (PDOException $e) { $batches = []; }
+}
 
 include_once "../includes/header.php";
 ?>
@@ -125,7 +146,7 @@ include_once "../includes/header.php";
     <!-- CHAPTER STOCK BY BLOOD TYPE -->
     <div style="margin-bottom: 24px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
-            <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0f172a;">Chapter Blood Stock by Type</h3>
+            <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0f172a;">Province-wide Blood Stock by Type — <?php echo htmlspecialchars($province_name); ?></h3>
             <a href="chapter_requests.php" style="font-size:12px; color:#8b0000; text-decoration:none; font-weight:700;">Request from Another Chapter →</a>
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;">
@@ -142,7 +163,7 @@ include_once "../includes/header.php";
 
     <!-- COMPONENT AVAILABILITY BY BLOOD TYPE -->
     <div style="margin-bottom: 24px;">
-        <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 800; color: #0f172a;">Component Availability by Blood Type</h3>
+        <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 800; color: #0f172a;">Province-wide Component Availability by Blood Type</h3>
         <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; max-height:260px; overflow:auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
                 <thead style="position:sticky; top:0; z-index:1;">
@@ -170,6 +191,7 @@ include_once "../includes/header.php";
     <!-- ADD NEW SERIALIZED UNIT -->
     <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; padding: 20px; margin-bottom: 24px;">
         <h3 style="margin: 0 0 14px 0; font-size: 15px; font-weight: 800; color: #0f172a;">Add Blood Supply Unit</h3>
+        <p style="margin: -6px 0 14px; color: #64748b; font-size: 12px;">New units are assigned to <?php echo htmlspecialchars($chapter['chapter_name'] ?? 'this chapter'); ?> and appear in the province-wide inventory.</p>
         <form method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; align-items: end;">
             <input type="hidden" name="action" value="add_stock">
             <div>
@@ -235,7 +257,7 @@ include_once "../includes/header.php";
 
     <!-- SERIALIZED UNIT LIST WITH EXPIRATION TRACKING -->
     <div style="margin-bottom: 30px;">
-        <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 800; color: #0f172a;">Blood Units &amp; Expiration Tracking</h3>
+        <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 800; color: #0f172a;">Blood Units &amp; Expiration Tracking — <?php echo htmlspecialchars($province_name); ?></h3>
         <?php
             $unit_statuses = array_values(array_unique(array_column($batches, 'status')));
             sort($unit_statuses);
@@ -286,6 +308,7 @@ include_once "../includes/header.php";
                 <thead style="position:sticky; top:0; z-index:1;">
                     <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; color: #475569; text-transform: uppercase; font-size: 12px;">
                         <th style="padding: 12px 16px;">Serial #</th>
+                        <th style="padding: 12px 16px;">Chapter</th>
                         <th style="padding: 12px 16px;">Type</th>
                         <th style="padding: 12px 16px;">Component</th>
                         <th style="padding: 12px 16px;">Collected</th>
@@ -296,13 +319,14 @@ include_once "../includes/header.php";
                 </thead>
                 <tbody>
                 <?php if (empty($batches)): ?>
-                    <tr><td colspan="7" style="padding: 20px; text-align: center; color: #64748b;">No blood units recorded yet.</td></tr>
+                    <tr><td colspan="8" style="padding: 20px; text-align: center; color: #64748b;">No blood units recorded yet.</td></tr>
                 <?php else: foreach ($batches as $b):
                     $days_left = $b['expiration_date'] ? (strtotime($b['expiration_date']) - strtotime(date('Y-m-d'))) / 86400 : null;
                     $expiring_soon = $days_left !== null && $days_left >= 0 && $days_left <= 7 && $b['status'] === 'Available';
                 ?>
                     <tr class="inventory-unit-row" data-serial-number="<?php echo htmlspecialchars($b['serial_number'], ENT_QUOTES, 'UTF-8'); ?>" data-blood-type="<?php echo htmlspecialchars($b['blood_type'], ENT_QUOTES, 'UTF-8'); ?>" data-component="<?php echo htmlspecialchars($b['component'], ENT_QUOTES, 'UTF-8'); ?>" data-collection-date="<?php echo htmlspecialchars($b['collection_date'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-status="<?php echo htmlspecialchars($b['status'], ENT_QUOTES, 'UTF-8'); ?>" style="border-bottom: 1px solid #f1f5f9; <?php echo $expiring_soon ? 'background:#fffbeb;' : ''; ?>">
                         <td style="padding: 10px 16px; font-weight: 700;"><?php echo htmlspecialchars($b['serial_number']); ?></td>
+                        <td style="padding: 10px 16px;"><?php echo htmlspecialchars($b['owner_chapter_name']); ?></td>
                         <td style="padding: 10px 16px; font-weight: 700;"><?php echo htmlspecialchars($b['blood_type']); ?></td>
                         <td style="padding: 10px 16px;"><?php echo htmlspecialchars($b['component']); ?></td>
                         <td style="padding: 10px 16px;"><?php echo htmlspecialchars(bloodsync_format_date($b['collection_date'] ?? null)); ?></td>
@@ -341,7 +365,7 @@ include_once "../includes/header.php";
                     </tr>
                 <?php endforeach; endif; ?>
                     <tr id="inventoryNoFilterResults" style="display:none;">
-                        <td colspan="7" style="padding:20px; text-align:center; color:#64748b;">No blood units match your search or filters.</td>
+                        <td colspan="8" style="padding:20px; text-align:center; color:#64748b;">No blood units match your search or filters.</td>
                     </tr>
                 </tbody>
             </table>

@@ -336,6 +336,8 @@ INSERT INTO `chapters` (`id`, `username`, `chapter_name`, `email`, `password`, `
 
 -- --------------------------------------------------------
 
+-- --------------------------------------------------------
+
 --
 -- Table structure for table `chapter_blood_requests`
 --
