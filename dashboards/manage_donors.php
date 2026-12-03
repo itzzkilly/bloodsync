@@ -949,6 +949,9 @@ function bsToggleDonationHistory() {
     var showHistory = history.style.display === 'none';
     history.style.display = showHistory ? 'block' : 'none';
     button.textContent = showHistory ? 'Hide Donation History' : 'View Donation History';
+    if (showHistory) {
+        history.scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
 }
 
 function bsEscapeHtml(value) {
