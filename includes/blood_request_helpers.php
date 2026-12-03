@@ -363,15 +363,15 @@ if (!function_exists('bloodsync_create_hospital_patient_request')) {
 }
 
 if (!function_exists('bloodsync_submit_chapter_requisition')) {
-    function bloodsync_submit_chapter_requisition(PDO $pdo, $chapter_id, $hospital_id, $blood_type, $quantity, $component = 'Whole Blood') {
+    function bloodsync_submit_chapter_requisition(PDO $pdo, $chapter_id, $hospital_id, $blood_type, $quantity, $component = 'Whole Blood', $urgency = 'Routine') {
         $blood_types = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
         $quantity = filter_var($quantity, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ((int)$chapter_id <= 0 || (int)$hospital_id <= 0 || !is_string($blood_type) || !in_array($blood_type, $blood_types, true) || !in_array($component, bloodsync_request_components(), true) || $quantity === false) {
-            throw new InvalidArgumentException('Select a valid blood type, component, and positive quantity.');
+        if ((int)$chapter_id <= 0 || (int)$hospital_id <= 0 || !is_string($blood_type) || !in_array($blood_type, $blood_types, true) || !in_array($component, bloodsync_request_components(), true) || !is_string($urgency) || !in_array($urgency, ['Routine', 'Emergency'], true) || $quantity === false) {
+            throw new InvalidArgumentException('Select a valid blood type, component, urgency, and positive quantity.');
         }
 
-        $stmt = $pdo->prepare("INSERT INTO blood_requests (chapter_id, hospital_id, blood_type, units, urgency, notes, component, status) VALUES (?, ?, ?, ?, 'Routine', NULL, ?, 'Pending')");
-        $stmt->execute([(int)$chapter_id, (int)$hospital_id, $blood_type, $quantity, $component]);
+        $stmt = $pdo->prepare("INSERT INTO blood_requests (chapter_id, hospital_id, blood_type, units, urgency, notes, component, status) VALUES (?, ?, ?, ?, ?, NULL, ?, 'Pending')");
+        $stmt->execute([(int)$chapter_id, (int)$hospital_id, $blood_type, $quantity, $urgency, $component]);
         return (int)$pdo->lastInsertId();
     }
 }

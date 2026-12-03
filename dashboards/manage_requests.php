@@ -72,15 +72,16 @@ if ($user_role === 'hospital') {
             $blood_type = $_POST['blood_type'] ?? '';
             $units      = $_POST['units'] ?? 0;
             $component  = $_POST['component'] ?? 'Whole Blood';
+            $urgency    = $_POST['urgency'] ?? 'Routine';
             try {
-                bloodsync_submit_chapter_requisition($pdo, $hospital_chapter_id, $hospital_id, $blood_type, $units, $component);
+                bloodsync_submit_chapter_requisition($pdo, $hospital_chapter_id, $hospital_id, $blood_type, $units, $component, $urgency);
                     // Retrieve destination chapter username for notification routing
                     $c_notif = $pdo->prepare("SELECT username FROM chapters WHERE id = ? LIMIT 1");
                     $c_notif->execute([$hospital_chapter_id]);
                     $dest_chapter_user = $c_notif->fetchColumn() ?: 'guimaras';
 
                     $notif = $pdo->prepare("INSERT INTO notifications (recipient_type, recipient_username, title, message, type) VALUES ('chapter', ?, 'New Blood Request', ?, 'request')");
-                    $notif->execute([$dest_chapter_user, ($hospital['hospital_name'] ?? $username) . " requested {$units} unit(s) of {$blood_type}."]);
+                    $notif->execute([$dest_chapter_user, ($hospital['hospital_name'] ?? $username) . " submitted a {$urgency} request for {$units} unit(s) of {$blood_type}."]);
 
                     header("Location: manage_requests.php?submitted=1");
                     exit();
@@ -447,6 +448,13 @@ if ($user_role === 'hospital') {
                         <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Blood Component</label>
                         <select name="component" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
                             <?php foreach (bloodsync_request_components() as $component_option): ?><option value="<?php echo htmlspecialchars($component_option); ?>"><?php echo htmlspecialchars($component_option); ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Request Urgency</label>
+                        <select name="urgency" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
+                            <option value="Routine" selected>Routine</option>
+                            <option value="Emergency">Emergency</option>
                         </select>
                     </div>
                 </div>
