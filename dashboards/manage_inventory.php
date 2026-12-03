@@ -143,9 +143,9 @@ include_once "../includes/header.php";
     <!-- COMPONENT AVAILABILITY BY BLOOD TYPE -->
     <div style="margin-bottom: 24px;">
         <h3 style="margin: 0 0 12px 0; font-size: 16px; font-weight: 800; color: #0f172a;">Component Availability by Blood Type</h3>
-        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto;">
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; max-height:260px; overflow:auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
-                <thead>
+                <thead style="position:sticky; top:0; z-index:1;">
                     <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; color:#475569; text-transform:uppercase; font-size:12px;">
                         <th style="padding:10px 16px;">Blood Type</th>
                         <th style="padding:10px 16px;">Component</th>
@@ -277,9 +277,9 @@ include_once "../includes/header.php";
             </div>
             <div id="inventoryFilterCount" aria-live="polite" style="grid-column:1/-1; color:#64748b; font-size:12px;"></div>
         </div>
-        <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow-x: auto;">
+        <div style="background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; max-height: 420px; overflow: auto;">
             <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
-                <thead>
+                <thead style="position:sticky; top:0; z-index:1;">
                     <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; color: #475569; text-transform: uppercase; font-size: 12px;">
                         <th style="padding: 12px 16px;">Serial #</th>
                         <th style="padding: 12px 16px;">Type</th>
