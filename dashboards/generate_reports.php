@@ -32,6 +32,13 @@ if (!$chapter_id) {
     }
 }
 
+$chapter_province_code = null;
+if ($user_role === 'chapter') {
+    $province_stmt = $pdo->prepare("SELECT province_code FROM chapters WHERE id = ?");
+    $province_stmt->execute([$chapter_id]);
+    $chapter_province_code = $province_stmt->fetchColumn();
+}
+
 $period = ($_GET['period'] ?? 'weekly') === 'monthly' ? 'monthly' : 'weekly';
 $interval_sql = $period === 'monthly' ? 'INTERVAL 30 DAY' : 'INTERVAL 7 DAY';
 $period_label = $period === 'monthly' ? 'Monthly (Last 30 Days)' : 'Weekly (Last 7 Days)';
@@ -53,16 +60,16 @@ if ($user_role === 'hospital') {
     }
 } else {
     try {
-        $donor_location_stmt = $pdo->prepare("SELECT COALESCE(NULLIF(TRIM(perm_town), ''), 'Unknown') AS municipality, COALESCE(NULLIF(TRIM(perm_brgy), ''), 'Unknown') AS barangay, COUNT(*) AS donor_count FROM donors WHERE chapter_id = ? GROUP BY COALESCE(NULLIF(TRIM(perm_town), ''), 'Unknown'), COALESCE(NULLIF(TRIM(perm_brgy), ''), 'Unknown') ORDER BY donor_count DESC, municipality ASC, barangay ASC");
-        $donor_location_stmt->execute([$chapter_id]);
+        $donor_location_stmt = $pdo->prepare("SELECT COALESCE(NULLIF(TRIM(perm_town), ''), 'Unknown') AS municipality, COALESCE(NULLIF(TRIM(perm_brgy), ''), 'Unknown') AS barangay, COUNT(*) AS donor_count FROM donors WHERE chapter_id = ? AND province_code = ? GROUP BY COALESCE(NULLIF(TRIM(perm_town), ''), 'Unknown'), COALESCE(NULLIF(TRIM(perm_brgy), ''), 'Unknown') ORDER BY donor_count DESC, municipality ASC, barangay ASC");
+        $donor_location_stmt->execute([$chapter_id, $chapter_province_code]);
         $donor_location_rows = $donor_location_stmt->fetchAll();
     } catch (PDOException $e) {
         $donor_location_rows = [];
     }
 
     try {
-        $stmt = $pdo->prepare("SELECT r.municipality, COUNT(bu.id) AS transfused_units FROM blood_units bu JOIN hospital_patient_requests r ON r.id = bu.hospital_patient_request_id WHERE bu.chapter_id = ? AND bu.status = 'Transfused' AND r.municipality IS NOT NULL AND bu.transfused_at >= DATE_SUB(NOW(), $interval_sql) GROUP BY r.municipality ORDER BY r.municipality ASC");
-        $stmt->execute([$chapter_id]);
+        $stmt = $pdo->prepare("SELECT r.municipality, COUNT(bu.id) AS transfused_units FROM blood_units bu JOIN hospital_patient_requests r ON r.id = bu.hospital_patient_request_id WHERE bu.chapter_id = ? AND r.province_code = ? AND bu.status = 'Transfused' AND r.municipality IS NOT NULL AND bu.transfused_at >= DATE_SUB(NOW(), $interval_sql) GROUP BY r.municipality ORDER BY r.municipality ASC");
+        $stmt->execute([$chapter_id, $chapter_province_code]);
         $municipality_rows = $stmt->fetchAll();
     } catch (PDOException $e) {
         $municipality_rows = [];
