@@ -381,7 +381,7 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
 
                 <a href="<?php echo $base_path; ?>dashboards/donation_approvals.php" style="<?php echo $is_active_nav($base_path . 'dashboards/donation_approvals.php') ? $nav_item_active_style : $nav_item_style; ?>">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b0000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="9"></circle></svg>
-                    Donated Blood Record
+                    Donation Records
                 </a>
 
                 <a href="<?php echo $base_path; ?>dashboards/register_hospital.php" style="<?php echo $is_active_nav($base_path . 'dashboards/register_hospital.php') ? $nav_item_active_style : $nav_item_style; ?>">

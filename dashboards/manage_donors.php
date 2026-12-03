@@ -383,90 +383,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_add_donor'])) 
     }
 }
 
-// Log Donation
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_log_donation'])) {
-    $donor_id      = filter_var($_POST['donor_id'] ?? null, FILTER_VALIDATE_INT);
-    $blood_type    = $_POST['blood_type'] ?? '';
-    $component     = $_POST['component'] ?? 'Whole Blood';
-    $collection_date_input = $_POST['collection_date'] ?? bloodsync_manila_today();
-    $collection_date = is_string($collection_date_input) ? trim($collection_date_input) : '';
-    $units_donated = filter_var($_POST['units_donated'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10]]);
-
-    try {
-        if ($donor_id === false || $donor_id === null || $donor_id <= 0) {
-            throw new InvalidArgumentException("Select a valid donor.");
-        }
-        if ($units_donated === false) {
-            throw new InvalidArgumentException("Enter a number of units from 1 to 10.");
-        }
-        if (!in_array($blood_type, ['A+','A-','B+','B-','AB+','AB-','O+','O-'], true)) {
-            throw new InvalidArgumentException("Select a valid blood type.");
-        }
-        if (!in_array($component, bloodsync_request_components(), true)) {
-            throw new InvalidArgumentException("Select a valid blood component.");
-        }
-        if (!bloodsync_valid_donation_date($collection_date)) {
-            throw new InvalidArgumentException("Enter a valid collection date that is not in the future.");
-        }
-        $expiration_date = bloodsync_chapter_expiration_date($pdo, $_SESSION['username'], $collection_date, $component);
-        if (!$expiration_date) {
-            throw new InvalidArgumentException("Unable to calculate an expiration date for this component.");
-        }
-
-        $pdo->beginTransaction();
-
-        if (!$chapter_id) {
-            throw new Exception("Your chapter account is not linked to a valid chapter record.");
-        }
-
-        $stmt = $pdo->prepare("SELECT id, status FROM donors WHERE id = ?");
-        $stmt->execute([$donor_id]);
-        $donor = $stmt->fetch();
-        
-        if (!$donor) {
-            throw new Exception("Donor record not found.");
-        }
-
-        $eligibility = bloodsync_get_donor_eligibility($pdo, $donor_id, $donor['status'] ?? '');
-        if ($eligibility !== 'Eligible') {
-            $next_date = bloodsync_next_eligible_date($pdo, $donor_id);
-            throw new Exception($eligibility === 'Deferred'
-                ? 'Donor is currently deferred.'
-                : 'Donor is not eligible yet. Next eligible date: ' . ($next_date ?: 'not available'));
-        }
-
-        $serial_numbers = [];
-        for ($unit_number = 0; $unit_number < $units_donated; $unit_number++) {
-            do {
-                $serial_number = bloodsync_generate_serial_number($pdo, $_SESSION['username']);
-            } while (in_array($serial_number, $serial_numbers, true));
-            $serial_numbers[] = $serial_number;
-        }
-
-        $stmt = $pdo->prepare("
-            INSERT INTO donation_records
-                (donor_id, chapter_id, donation_date, blood_type, units, blood_unit_serial_number,
-                 approval_status, component, collection_date, expiration_date)
-            VALUES (?, ?, ?, ?, ?, ?, 'Pending Approval', ?, ?, ?)
-        ");
-        $stmt->execute([$donor_id, $chapter_id, $collection_date, $blood_type, $units_donated, $serial_numbers[0], $component, $collection_date, $expiration_date]);
-        $donation_record_id = $pdo->lastInsertId();
-
-        $serial_stmt = $pdo->prepare("INSERT INTO donation_record_units (donation_record_id, serial_number) VALUES (?, ?)");
-        foreach ($serial_numbers as $serial_number) {
-            $serial_stmt->execute([$donation_record_id, $serial_number]);
-        }
-
-        $pdo->commit();
-        $message = "Donation recorded and pending chapter approval: {$units_donated} unit(s). Serial number(s): " . implode(', ', $serial_numbers);
-    } catch (Exception $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        $error = "Donation logging failed: " . $e->getMessage();
-    }
-}
-
 // Show all chapters' donors, but keep donor ownership scoped to their registered chapter.
 $search_query = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
 $donor_sql = "
@@ -590,10 +506,6 @@ require_once "../includes/header.php";
 
         <!-- Modal Trigger Buttons -->
         <div style="display: flex; gap: 10px;">
-            <button onclick="document.getElementById('logDonationModal').style.display='flex'" 
-                    style="background: #16a34a; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;">
-                + Log Donation
-            </button>
             <button onclick="document.getElementById('registerDonorModal').style.display='flex'" 
                     style="background: #8b0000; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;">
                 + Register a Donor
@@ -1183,69 +1095,6 @@ document.getElementById('donorPasswordVerificationModal').style.display = 'flex'
     </div>
 </div>
 
-<!-- Modal: Log Donation -->
-<div id="logDonationModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15,23,42,0.4); backdrop-filter: blur(2px); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background: #fff; border-radius: 8px; width: 100%; max-width: 480px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); position: relative;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px;">
-            <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0f172a;">Log Donation Intake</h3>
-            <button onclick="document.getElementById('logDonationModal').style.display='none'" style="background: none; border: none; font-size: 18px; color: #64748b; cursor: pointer;">&times;</button>
-        </div>
-        <form method="POST">
-            <input type="hidden" name="action_log_donation" value="1">
-            <div style="margin-bottom: 14px;">
-                <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Select Donor *</label>
-                <div style="display:flex; gap:6px; margin-bottom:6px;">
-                    <input type="search" id="donorSearchInput" placeholder="Search name, PRC number, or chapter" onkeydown="if(event.key === 'Enter'){event.preventDefault(); filterDonationDonors();}" style="flex:1; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; box-sizing:border-box;">
-                    <button type="button" onclick="filterDonationDonors(); return false;" style="background:#334155; color:#fff; border:none; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">Search</button>
-                </div>
-                <div id="donorSearchResult" style="display:none; margin-bottom:6px; color:#64748b; font-size:11px;"></div>
-                <select name="donor_id" id="donationDonorSelect" required style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px;">
-                    <option value="">-- Choose Donor --</option>
-                    <?php foreach ($donors as $d):
-                        $donor_eligibility = bloodsync_get_donor_eligibility($pdo, $d['id'], $d['status'] ?? '');
-                        if ($donor_eligibility !== 'Eligible') {
-                            continue;
-                        }
-                        $donor_label = htmlspecialchars($d['full_name']) . ' (' . htmlspecialchars($d['registered_chapter_name'] ?? 'Unknown Chapter') . ' | PRC: ' . htmlspecialchars($d['prc_blood_donor_number'] ?? '—') . ' - ' . htmlspecialchars($d['blood_type']) . ')';
-                    ?>
-                        <option value="<?= (int)$d['id'] ?>" data-search="<?= htmlspecialchars(strtolower($d['full_name'] . ' ' . ($d['prc_blood_donor_number'] ?? '') . ' ' . ($d['registered_chapter_name'] ?? '')), ENT_QUOTES) ?>" data-name="<?= htmlspecialchars($d['full_name'], ENT_QUOTES) ?>" data-prc="<?= htmlspecialchars($d['prc_blood_donor_number'] ?? '—', ENT_QUOTES) ?>" data-blood-type="<?= htmlspecialchars($d['blood_type'], ENT_QUOTES) ?>" data-chapter="<?= htmlspecialchars($d['registered_chapter_name'] ?? 'Unknown Chapter', ENT_QUOTES) ?>"><?= $donor_label ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div style="margin-bottom: 18px;">
-                <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Blood Type Collected *</label>
-                <select name="blood_type" required style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px;">
-                    <option value="A+">A+</option><option value="A-">A-</option>
-                    <option value="B+">B+</option><option value="B-">B-</option>
-                    <option value="AB+">AB+</option><option value="AB-">AB-</option>
-                    <option value="O+">O+</option><option value="O-">O-</option>
-                </select>
-            </div>
-            <div style="margin-bottom: 18px;">
-                <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Blood Component *</label>
-                <select name="component" required style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px;">
-                    <?php foreach (bloodsync_request_components() as $component_option): ?>
-                        <option value="<?= htmlspecialchars($component_option, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($component_option) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div style="margin-bottom: 18px;">
-                <label for="donationCollectionDate" style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Collection Date *</label>
-                <input type="date" id="donationCollectionDate" name="collection_date" lang="en-US" max="<?= bloodsync_manila_today() ?>" value="<?= bloodsync_manila_today() ?>" required style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-            </div>
-            <div style="margin-bottom: 18px;">
-                <label for="unitsDonated" style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Units Donated *</label>
-                <input type="number" id="unitsDonated" name="units_donated" min="1" max="10" value="1" required style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-                <small style="display:block; margin-top:4px; color:#64748b;">Each unit receives its own unique serial number.</small>
-            </div>
-            <div style="display: flex; gap: 8px; justify-content: flex-end;">
-                <button type="button" onclick="document.getElementById('logDonationModal').style.display='none'" style="background: #f1f5f9; color: #475569; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer;">Cancel</button>
-                <button type="submit" style="background: #16a34a; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer;">Record Donation</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <script src="../assets/js/address_dropdowns.js"></script>
 <script>
 window.BloodSyncAddressBase = '../address/';
@@ -1253,62 +1102,6 @@ initBloodSyncAddressDropdowns('donor').catch(function (error) {
     console.error(error);
     alert('Philippine address data could not be loaded.');
 });
-
-function filterDonationDonors() {
-    const searchTerm = document.getElementById('donorSearchInput').value.trim().toLowerCase();
-    const donorSelect = document.getElementById('donationDonorSelect');
-    const result = document.getElementById('donorSearchResult');
-    result.innerHTML = '';
-    result.style.display = searchTerm === '' ? 'none' : 'block';
-    if (searchTerm === '') {
-        donorSelect.value = '';
-        return;
-    }
-
-    let matchingDonors = [];
-    Array.from(donorSelect.options).forEach(function (option, index) {
-        if (index === 0) {
-            option.hidden = false;
-            option.style.display = '';
-            return;
-        }
-        const matches = searchTerm === '' || (option.dataset.search || '').includes(searchTerm);
-        option.hidden = !matches;
-        option.style.display = matches ? '' : 'none';
-        if (matches) {
-            matchingDonors.push(option);
-        }
-    });
-    donorSelect.value = '';
-
-    if (matchingDonors.length === 0) {
-        result.textContent = 'No donor found.';
-        return;
-    }
-
-    const resultLabel = document.createElement('div');
-    resultLabel.textContent = matchingDonors.length + ' donor(s) found. Select a donor:';
-    resultLabel.style.marginBottom = '5px';
-    result.appendChild(resultLabel);
-
-    matchingDonors.forEach(function (option) {
-        const donorButton = document.createElement('button');
-        donorButton.type = 'button';
-        donorButton.disabled = option.disabled;
-        donorButton.textContent = option.dataset.name + ' | ' + option.dataset.chapter + ' | PRC: ' + option.dataset.prc + ' | Blood Type: ' + option.dataset.bloodType + (option.disabled ? ' | Not eligible' : ' | Select');
-        donorButton.style.cssText = 'display:block; width:100%; margin-bottom:4px; padding:8px 10px; text-align:left; border:1px solid #cbd5e1; border-radius:5px; background:' + (option.disabled ? '#f1f5f9' : '#fff') + '; color:' + (option.disabled ? '#94a3b8' : '#334155') + '; font-size:11px; cursor:' + (option.disabled ? 'not-allowed' : 'pointer') + ';';
-        donorButton.addEventListener('click', function () {
-            selectDonationDonor(option.value, option.dataset.name);
-        });
-        result.appendChild(donorButton);
-    });
-}
-
-function selectDonationDonor(donorId, donorName) {
-    document.getElementById('donationDonorSelect').value = donorId;
-    const result = document.getElementById('donorSearchResult');
-    result.textContent = donorName + ' selected. Click Record Donation to continue.';
-}
 
 </script>
 
