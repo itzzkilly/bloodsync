@@ -401,7 +401,7 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
                     Request Blood Units
                 </a>
 
-                <a href="<?php echo $base_path; ?>dashboards/inventory_analytics.php" style="<?php echo $is_active_nav($base_path . 'dashboards/inventory_analytics.php') ? $nav_item_active_style : $nav_item_style; ?>">
+                <a href="<?php echo $base_path; ?>dashboards/hospital_inventory.php" style="<?php echo $is_active_nav($base_path . 'dashboards/hospital_inventory.php') ? $nav_item_active_style : $nav_item_style; ?>">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b0000" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
                     Blood Availability
                 </a>
