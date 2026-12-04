@@ -1029,17 +1029,3 @@ video {
     }
 }
 
-.bloodsync-table-scroll {
-    max-height: 60vh;
-    max-height: min(60vh, 600px);
-    overflow: auto;
-    overscroll-behavior: contain;
-}
-
-.bloodsync-table-scroll thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: inherit;
-}
-
