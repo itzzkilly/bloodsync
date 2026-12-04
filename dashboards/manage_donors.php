@@ -576,13 +576,9 @@ require_once "../includes/header.php";
                 ?>
                     <tr class="donor-record-row" data-eligibility="<?= $eligibility === 'Eligible' ? 'eligible' : 'ineligible' ?>" data-blood-type="<?= htmlspecialchars($d['blood_type'] ?? '', ENT_QUOTES, 'UTF-8') ?>" style="border-bottom: 1px solid #f1f5f9;">
                         <td style="padding: 12px 16px; font-weight: 700; color: #0f172a;">
-                            <?php if ($is_registered_chapter): ?>
-                            <button type="button" onclick="bsShowDonorDetailsFromButton(this.closest('tr').querySelector('.donor-details-button'))" style="border:0; background:none; padding:0; color:inherit; font:inherit; text-align:left; cursor:pointer;">
+                            <button type="button" class="donor-name-details-button" onclick="bsShowDonorDetailsFromButton(this)" style="border:0; background:none; padding:0; color:inherit; font:inherit; text-align:left; cursor:pointer;" data-donor='<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' data-eligibility='<?= htmlspecialchars($eligibility, ENT_QUOTES, 'UTF-8') ?>' data-nextdate='<?= htmlspecialchars($next_date ?: '', ENT_QUOTES, 'UTF-8') ?>' data-can-manage-donor="<?= $is_registered_chapter ? 'true' : 'false' ?>">
                                 <?= htmlspecialchars($d['full_name']) ?>
                             </button>
-                            <?php else: ?>
-                                <?= htmlspecialchars($d['full_name']) ?>
-                            <?php endif; ?>
                         </td>
                         <td style="padding: 12px 16px; color: #475569;">
                             <?= !empty($d['username']) ? htmlspecialchars($d['username']) : '—' ?>
@@ -616,7 +612,7 @@ require_once "../includes/header.php";
                         </td>
                         <td style="padding: 12px 16px;">
                             <?php if ($is_registered_chapter): ?>
-                                <button type="button" class="donor-details-button" onclick="bsEditDonorFromButton(this)" style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;" data-donor='<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' data-eligibility='<?= htmlspecialchars($eligibility, ENT_QUOTES, 'UTF-8') ?>' data-nextdate='<?= htmlspecialchars($next_date ?: '', ENT_QUOTES, 'UTF-8') ?>' data-can-manage-donor="true">
+                                <button type="button" onclick="bsEditDonorFromButton(this.closest('tr').querySelector('.donor-name-details-button'))" style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
                                     Edit
                                 </button>
                             <?php endif; ?>
