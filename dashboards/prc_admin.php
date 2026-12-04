@@ -215,6 +215,7 @@ include_once "../includes/header.php";
             <?php endif; ?>
             <div><label>Chapter Name</label><input name="chapter_name" required value="<?php echo htmlspecialchars($edit_chapter['chapter_name'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Login Username</label><input name="chapter_username" required pattern="[a-zA-Z0-9._-]{3,50}" value="<?php echo htmlspecialchars($edit_chapter['username'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
+            <div><label><?php echo $edit_chapter ? 'New Password (optional)' : 'Password'; ?></label><input type="password" name="password" <?php echo $edit_chapter ? '' : 'required'; ?> minlength="8" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Email</label><input type="email" name="chapter_email" required value="<?php echo htmlspecialchars($edit_chapter['email'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Contact Number</label><input name="contact_number" value="<?php echo htmlspecialchars($edit_chapter['contact_number'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Region</label><select id="chapterRegion" name="region_code" required style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Loading regions...</option></select></div>
@@ -222,7 +223,6 @@ include_once "../includes/header.php";
             <div><label>City/Municipality (optional)</label><select id="chapterCityMun" name="citymun_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Province First</option></select></div>
             <div><label>Barangay</label><select id="chapterBarangay" name="barangay_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select City/Municipality First</option></select></div>
             <div><label>Address</label><input name="address" value="<?php echo htmlspecialchars($edit_chapter['address'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
-            <div><label><?php echo $edit_chapter ? 'New Password (optional)' : 'Password'; ?></label><input type="password" name="password" <?php echo $edit_chapter ? '' : 'required'; ?> minlength="8" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div>
                 <button type="submit" style="background:#8b0000; color:#fff; border:none; padding:9px 18px; border-radius:6px; font-weight:700; cursor:pointer;"><?php echo $edit_chapter ? 'Save Changes' : 'Add Chapter'; ?></button>
                 <?php if ($edit_chapter): ?><a href="prc_admin.php" style="margin-left:8px;">Cancel</a><?php endif; ?>
@@ -231,7 +231,7 @@ include_once "../includes/header.php";
     </div>
 
     <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
-        <div style="max-height:60vh; max-height:min(60vh, 600px); overflow:auto; overscroll-behavior:contain;">
+        <div style="height:60vh; max-height:600px; overflow-x:auto; overflow-y:auto; overscroll-behavior:contain;">
         <table style="width:100%; min-width:1100px; border-collapse:collapse;">
             <thead><tr style="background:#f8fafc; text-align:left;"><th style="padding:12px;">Chapter</th><th style="padding:12px;">Username</th><th style="padding:12px;">Province or City</th><th style="padding:12px;">Email</th><th style="padding:12px;">Contact</th><th style="padding:12px;">Actions</th></tr></thead>
             <tbody>
