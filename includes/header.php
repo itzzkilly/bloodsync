@@ -45,6 +45,14 @@ if ($project_root && $caller_dir) {
     $depth    = ($relative === '') ? 0 : (substr_count($relative, '/') + substr_count($relative, '\\') + 1);
     $base_path = $depth > 0 ? str_repeat('../', $depth) : './';
 }
+$avatar_relative_path = str_replace('\\', '/', ltrim((string)$avatar_path, '/\\'));
+if (!preg_match('~^uploads/avatars/[A-Za-z0-9._-]+$~D', $avatar_relative_path)) {
+    $avatar_relative_path = '';
+}
+$avatar_file_path = $avatar_relative_path !== ''
+    ? dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $avatar_relative_path)
+    : '';
+$avatar_url = $avatar_relative_path !== '' ? $base_path . $avatar_relative_path : '';
 
 // Determine correct home link based on user role
 $home_link = $base_path . 'dashboards/donor.php'; // Default
@@ -304,8 +312,8 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
                     
                     <!-- DYNAMIC PROFILE AVATAR DISPLAY -->
                     <div class="avatar-circle" style="width: 32px; height: 32px; background: #8b0000; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; overflow: hidden; border: 1px solid #cbd5e1;">
-                        <?php if (!empty($avatar_path) && file_exists($avatar_path)): ?>
-                            <img src="<?php echo htmlspecialchars($avatar_path); ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;">
+                        <?php if ($avatar_file_path !== '' && is_file($avatar_file_path)): ?>
+                            <img src="<?php echo htmlspecialchars($avatar_url, ENT_QUOTES, 'UTF-8'); ?>" alt="" style="width: 100%; height: 100%; object-fit: cover;">
                         <?php else: ?>
                             <?php echo strtoupper(substr($session_user, 0, 1)); ?>
                         <?php endif; ?>

@@ -23,7 +23,8 @@ $error_msg = "";
 $table_map = [
     'chapter'  => 'chapters',
     'hospital' => 'hospitals',
-    'donor'    => 'donors'
+    'donor'    => 'donors',
+    'prc_admin' => 'prc_admins'
 ];
 $target_table = $table_map[$user_role] ?? 'donors';
 
@@ -55,20 +56,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     $current_password  = is_string($_POST['current_password'] ?? null) ? $_POST['current_password'] : '';
     $new_password     = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
     $confirm_password = is_string($_POST['confirm_password'] ?? null) ? $_POST['confirm_password'] : '';
-    $profile_pic      = $_SESSION['profile_pic'] ?? '';
+    $profile_pic      = (string)($user_data['profile_pic'] ?? ($_SESSION['profile_pic'] ?? ''));
+    $uploaded_profile_pic_file = null;
 
     // 1. USERNAME VALIDATION & DUPLICATE CHECK
     // BUGFIX: this used to only check for duplicates within the user's own
     // table (e.g. a donor changing their username only checked "donors").
     // Since login.php looks up accounts across chapters/hospitals/donors by
     // username, a collision with a different role's account could shadow
-    // that account at login. Now checks across all three tables.
+    // that account at login. Now checks across all account tables.
     if (empty($new_username)) {
         $error_msg = "Username cannot be empty.";
     } elseif (strlen($new_username) > 50) {
         $error_msg = "Username must be 50 characters or fewer.";
     } elseif ($new_username !== $username) {
-        $all_tables = ['chapters', 'hospitals', 'donors'];
+        $all_tables = ['chapters', 'hospitals', 'donors', 'prc_admins'];
         foreach ($all_tables as $tbl) {
             $chk_stmt = $pdo->prepare("SELECT COUNT(*) FROM {$tbl} WHERE username = ?");
             $chk_stmt->execute([$new_username]);
@@ -81,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
 
     $email_max_length = $user_role === 'chapter' ? 100 : 150;
     if (empty($error_msg) && (
-        ($user_role === 'chapter' && $email === '') ||
+        (in_array($user_role, ['chapter', 'prc_admin'], true) && $email === '') ||
         ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > $email_max_length))
     )) {
         $error_msg = "Please enter a valid email address (maximum {$email_max_length} characters).";
@@ -116,29 +118,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
     }
 
     // 3. IMAGE FILE UPLOAD PROCESSING
-    if (empty($error_msg) && isset($_FILES['profile_pic_file']) && $_FILES['profile_pic_file']['error'] === UPLOAD_ERR_OK) {
-        $file_tmp   = $_FILES['profile_pic_file']['tmp_name'];
-        $file_name  = $_FILES['profile_pic_file']['name'];
-        $file_ext   = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
-        $allowed_ext = ['jpg', 'jpeg', 'png', 'webp'];
+    if (empty($error_msg) && isset($_FILES['profile_pic_file'])) {
+        $upload = $_FILES['profile_pic_file'];
+        $upload_error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($upload_error !== UPLOAD_ERR_NO_FILE) {
+            $max_upload_size = 5 * 1024 * 1024;
+            $file_tmp = is_string($upload['tmp_name'] ?? null) ? $upload['tmp_name'] : '';
+            $file_size = filter_var($upload['size'] ?? null, FILTER_VALIDATE_INT);
 
-        if (in_array($file_ext, $allowed_ext)) {
-            $upload_dir = "../uploads/avatars/";
-            if (!is_dir($upload_dir)) {
-                mkdir($upload_dir, 0755, true);
-            }
-
-            $new_file_name = "avatar_" . md5($new_username . time()) . "." . $file_ext;
-            $destination   = $upload_dir . $new_file_name;
-
-            if (move_uploaded_file($file_tmp, $destination)) {
-                $profile_pic = "uploads/avatars/" . $new_file_name;
-                $_SESSION['profile_pic'] = $profile_pic;
+            if ($upload_error !== UPLOAD_ERR_OK) {
+                $error_msg = in_array($upload_error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                    ? "The profile picture must be no larger than 5 MB."
+                    : "The profile picture could not be uploaded. Please try again.";
+            } elseif ($file_tmp === '' || !is_uploaded_file($file_tmp)) {
+                $error_msg = "The uploaded profile picture is invalid.";
+            } elseif ($file_size === false || $file_size <= 0 || $file_size > $max_upload_size) {
+                $error_msg = "The profile picture must be between 1 byte and 5 MB.";
             } else {
-                $error_msg = "Failed to upload image file.";
+                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file_tmp);
+                $image_info = @getimagesize($file_tmp);
+                $allowed_mime_types = [
+                    'image/jpeg' => 'jpg',
+                    'image/png' => 'png',
+                    'image/webp' => 'webp'
+                ];
+
+                if (!$image_info || !isset($allowed_mime_types[$mime]) || ($image_info['mime'] ?? '') !== $mime) {
+                    $error_msg = "Invalid image format. Allowed formats: JPG, PNG, WEBP.";
+                } else {
+                    $upload_dir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'avatars';
+                    if (!is_dir($upload_dir) && !mkdir($upload_dir, 0755, true) && !is_dir($upload_dir)) {
+                        $error_msg = "The profile picture upload directory is unavailable.";
+                    } else {
+                        $new_file_name = 'avatar_' . bin2hex(random_bytes(16)) . '.' . $allowed_mime_types[$mime];
+                        $destination = $upload_dir . DIRECTORY_SEPARATOR . $new_file_name;
+                        if (move_uploaded_file($file_tmp, $destination)) {
+                            $profile_pic = 'uploads/avatars/' . $new_file_name;
+                            $uploaded_profile_pic_file = $destination;
+                        } else {
+                            $error_msg = "Failed to upload image file.";
+                        }
+                    }
+                }
             }
-        } else {
-            $error_msg = "Invalid image format. Allowed formats: JPG, PNG, WEBP.";
         }
     }
 
@@ -179,6 +201,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
                     ");
                     $update_stmt->execute([$new_username, $email ?: null, $civil_status ?: null, $education ?: null, $contact_number ?: null, $profile_pic, $username]);
                 }
+            } elseif ($user_role === 'prc_admin') {
+                if ($password_hash) {
+                    $update_stmt = $pdo->prepare("
+                        UPDATE prc_admins
+                        SET username = ?, password = ?, password_reset_required = 0, email = ?, profile_pic = ?
+                        WHERE username = ?
+                    ");
+                    $update_stmt->execute([$new_username, $password_hash, $email, $profile_pic, $username]);
+                } else {
+                    $update_stmt = $pdo->prepare("
+                        UPDATE prc_admins
+                        SET username = ?, email = ?, profile_pic = ?
+                        WHERE username = ?
+                    ");
+                    $update_stmt->execute([$new_username, $email, $profile_pic, $username]);
+                }
             } else { // Chapter / Red Cross
                 if ($password_hash) {
                     $update_stmt = $pdo->prepare("
@@ -199,21 +237,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
 
             // Update session username if changed
             $_SESSION['username'] = $new_username;
+            $_SESSION['profile_pic'] = $profile_pic;
 
             header("Location: profile_settings.php?updated=1");
             exit();
         } catch (PDOException $e) {
+            if ($uploaded_profile_pic_file !== null && is_file($uploaded_profile_pic_file) && !unlink($uploaded_profile_pic_file)) {
+                error_log('Unable to remove an unlinked profile picture after profile update failure.');
+            }
             $error_msg = "Database update error: " . $e->getMessage();
         }
     }
 }
 
-$pic_path = !empty($user_data['profile_pic']) ? '../' . ltrim($user_data['profile_pic'], '../') : '';
+$pic_relative_path = ltrim(str_replace('\\', '/', (string)($user_data['profile_pic'] ?? ($_SESSION['profile_pic'] ?? ''))), '/');
+if (!preg_match('~^uploads/avatars/[A-Za-z0-9._-]+$~D', $pic_relative_path)) {
+    $pic_relative_path = '';
+}
+$pic_file_path = $pic_relative_path !== ''
+    ? dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pic_relative_path)
+    : '';
 
 // BUGFIX: removed the duplicate <!DOCTYPE html><html><head><body> block
 // that used to follow this include — header.php already renders the full
 // document shell, top nav, and sidebar, and leaves <main> open for content.
 include_once "../includes/header.php";
+$pic_url = $pic_relative_path !== '' ? $base_path . $pic_relative_path : '';
 ?>
 
 <div style="max-width: 850px; margin: 30px auto; padding: 0 20px;">
@@ -249,9 +298,9 @@ include_once "../includes/header.php";
             <div style="display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap;">
                 <!-- Profile Avatar Upload Block -->
                 <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
-                    <div style="width: 100px; height: 100px; border-radius: 50%; background: #8b0000; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; overflow: hidden; border: 3px solid #e2e8f0; flex-shrink: 0;">
-                        <?php if (!empty($pic_path) && file_exists($pic_path)): ?>
-                            <img src="<?php echo htmlspecialchars($pic_path); ?>" alt="Profile Picture" style="width: 100%; height: 100%; object-fit: cover;">
+                    <div id="profileAvatarPreview" style="width: 100px; height: 100px; border-radius: 50%; background: #8b0000; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; overflow: hidden; border: 3px solid #e2e8f0; flex-shrink: 0;">
+                        <?php if ($pic_file_path !== '' && is_file($pic_file_path)): ?>
+                            <img src="<?php echo htmlspecialchars($pic_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Profile Picture" style="width: 100%; height: 100%; object-fit: cover;">
                         <?php else: ?>
                             <?php echo strtoupper(substr($username, 0, 1)); ?>
                         <?php endif; ?>
@@ -260,8 +309,9 @@ include_once "../includes/header.php";
                     <label for="profile_pic_file" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-block;">
                         Upload Picture
                     </label>
-                    <input type="file" id="profile_pic_file" name="profile_pic_file" accept="image/*" style="display: none;" onchange="previewFileName(this)">
+                    <input type="file" id="profile_pic_file" name="profile_pic_file" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="previewFileName(this)">
                     <span id="file-name-display" style="font-size: 10px; color: #64748b; font-weight: 600; max-width: 120px; text-align: center; word-wrap: break-word;"></span>
+                    <span style="font-size:10px;color:#64748b;">JPG, PNG, or WEBP (max 5 MB)</span>
                 </div>
 
                 <!-- Form Fields -->
@@ -327,7 +377,7 @@ include_once "../includes/header.php";
                             <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Location</label>
                             <input type="text" name="location" value="<?php echo htmlspecialchars($user_data['location'] ?? ''); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
                         </div>
-                    <?php else: ?>
+                    <?php elseif ($user_role === 'chapter'): ?>
                         <!-- Chapter accounts: chapters table has real
                              email / contact_number columns. -->
                         <div>
@@ -338,6 +388,11 @@ include_once "../includes/header.php";
                         <div>
                             <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Contact Number</label>
                             <input type="text" name="contact" value="<?php echo htmlspecialchars($user_data['contact_number'] ?? ''); ?>" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
+                        </div>
+                    <?php else: ?>
+                        <div>
+                            <label style="display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">Email Address</label>
+                            <input type="email" name="email" value="<?php echo htmlspecialchars($user_data['email'] ?? ''); ?>" autocomplete="email" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; color: #0f172a; box-sizing: border-box;">
                         </div>
                     <?php endif; ?>
                 </div>
@@ -385,9 +440,27 @@ include_once "../includes/header.php";
     function previewFileName(input) {
         const display = document.getElementById('file-name-display');
         if (input.files && input.files[0]) {
-            display.innerText = input.files[0].name;
+            const file = input.files[0];
+            display.textContent = file.name;
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function () {
+                const image = document.createElement('img');
+                image.src = reader.result;
+                image.alt = 'Profile picture preview';
+                image.style.width = '100%';
+                image.style.height = '100%';
+                image.style.objectFit = 'cover';
+                const preview = document.getElementById('profileAvatarPreview');
+                preview.textContent = '';
+                preview.appendChild(image);
+            };
+            reader.readAsDataURL(file);
         } else {
-            display.innerText = '';
+            display.textContent = '';
         }
     }
 </script>

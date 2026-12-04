@@ -64,7 +64,8 @@ if ($user_role === 'chapter') {
 $table_map = [
     'chapter'  => 'chapters',
     'hospital' => 'hospitals',
-    'donor'    => 'donors'
+    'donor'    => 'donors',
+    'prc_admin' => 'prc_admins'
 ];
 $target_table = $table_map[$user_role] ?? 'donors';
 
@@ -131,11 +132,18 @@ include_once "../includes/header.php";
         <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap;">
             <!-- Profile Avatar Display -->
             <div style="width: 90px; height: 90px; border-radius: 50%; background: #8b0000; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; overflow: hidden; border: 3px solid #e2e8f0; flex-shrink: 0;">
-                <?php 
-                    $pic_path = !empty($user_data['profile_pic']) ? '../' . ltrim($user_data['profile_pic'], '../') : '';
-                    if (!empty($pic_path) && file_exists($pic_path)): 
+                <?php
+                    $pic_relative_path = ltrim(str_replace('\\', '/', (string)($user_data['profile_pic'] ?? '')), '/');
+                    if (!preg_match('~^uploads/avatars/[A-Za-z0-9._-]+$~D', $pic_relative_path)) {
+                        $pic_relative_path = '';
+                    }
+                    $pic_file_path = $pic_relative_path !== ''
+                        ? dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $pic_relative_path)
+                        : '';
+                    $pic_url = $pic_relative_path !== '' ? $base_path . $pic_relative_path : '';
+                    if ($pic_file_path !== '' && is_file($pic_file_path)):
                 ?>
-                    <img src="<?php echo htmlspecialchars($pic_path); ?>" alt="Profile Picture" style="width: 100%; height: 100%; object-fit: cover;">
+                    <img src="<?php echo htmlspecialchars($pic_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Profile Picture" style="width: 100%; height: 100%; object-fit: cover;">
                 <?php else: ?>
                     <?php echo strtoupper(substr($username, 0, 1)); ?>
                 <?php endif; ?>
