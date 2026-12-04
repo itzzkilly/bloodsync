@@ -496,6 +496,11 @@ Positive evidence includes a skip link, viewport metadata, `role="status"`, `rol
 
 ### Architecture
 
+![BloodSync System Architecture](docs/diagrams/system-architecture.svg)
+
+<details>
+<summary>View Mermaid source</summary>
+
 ```mermaid
 flowchart LR
     U[Web browser] --> P[Presentation: PHP/HTML/CSS/JavaScript]
@@ -505,11 +510,18 @@ flowchart LR
     J[CLI critical-stock monitor] --> A
 ```
 
+</details>
+
 - Presentation: role dashboards, forms, charts, CSS, and browser scripts.
 - Application/business logic: session checks, role routing, validation, transactions, serial generation, expiration, notifications, stock reconciliation.
 - Data: normalized relational tables in `bloodsync`; uploads in `uploads/`; geographic JSON assets in `address/`.
 
 ### UML Use-Case Diagram
+
+![BloodSync UML Use-Case Diagram](docs/diagrams/use-case.svg)
+
+<details>
+<summary>View Mermaid source</summary>
 
 ```mermaid
 flowchart LR
@@ -575,9 +587,16 @@ flowchart LR
     U25 --> SYS
 ```
 
+</details>
+
 Use-case relationships implemented in the source include donor booking schedule capacity/duplicate checks, chapter approval of hospital or inter-chapter requests, hospital delivery/transfusion confirmation, and chapter acknowledgement of stock alerts.
 
 ### UML Class Diagram
+
+![BloodSync UML Class Diagram](docs/diagrams/class-diagram.svg)
+
+<details>
+<summary>View Mermaid source</summary>
 
 ```mermaid
 classDiagram
@@ -747,7 +766,14 @@ classDiagram
     Notification "0..*" --> "1" Account : can target
 ```
 
+</details>
+
 ### Blood Unit Lifecycle State Diagram
+
+![Blood Unit Lifecycle State Diagram](docs/diagrams/blood-unit-lifecycle.svg)
+
+<details>
+<summary>View Mermaid source</summary>
 
 ```mermaid
 stateDiagram-v2
@@ -764,6 +790,8 @@ stateDiagram-v2
     Transfused --> [*]
     Disposed --> [*]
 ```
+
+</details>
 
 ### Hospital Requisition State Diagram
 

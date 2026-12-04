@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">BloodSync UML class diagram</title>
+  <desc id="desc">Core account, blood unit, donation, request, hospital, buffer, alert, schedule, and notification classes.</desc>
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="600" y="38" text-anchor="middle" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#0f172a">BloodSync UML Class Diagram</text>
+
+  <g font-family="Arial, sans-serif" font-size="12">
+    <g>
+      <rect x="40" y="75" width="190" height="105" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+      <rect x="40" y="75" width="190" height="32" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+      <text x="135" y="96" text-anchor="middle" font-size="15" font-weight="700">Account</text>
+      <text x="55" y="127">+ id: int</text><text x="55" y="145">+ username: string</text><text x="55" y="163">+ password: string</text>
+    </g>
+    <g>
+      <rect x="30" y="230" width="135" height="88" rx="5" fill="#ffffff" stroke="#2563eb"/>
+      <rect x="30" y="230" width="135" height="30" fill="#dbeafe" stroke="#2563eb"/>
+      <text x="98" y="250" text-anchor="middle" font-weight="700">PRCAdministrator</text>
+      <text x="42" y="278">+ manageChapters()</text><text x="42" y="300">+ verifyPassword()</text>
+    </g>
+    <g>
+      <rect x="180" y="230" width="135" height="88" rx="5" fill="#ffffff" stroke="#2563eb"/>
+      <rect x="180" y="230" width="135" height="30" fill="#fee2e2" stroke="#b91c1c"/>
+      <text x="248" y="250" text-anchor="middle" font-weight="700">Chapter</text>
+      <text x="192" y="278">+ manageInventory()</text><text x="192" y="300">+ reviewDonation()</text>
+    </g>
+    <g>
+      <rect x="330" y="230" width="135" height="88" rx="5" fill="#ffffff" stroke="#2563eb"/>
+      <rect x="330" y="230" width="135" height="30" fill="#dcfce7" stroke="#15803d"/>
+      <text x="398" y="250" text-anchor="middle" font-weight="700">Hospital</text>
+      <text x="342" y="278">+ submitRequest()</text><text x="342" y="300">+ recordTransfusion()</text>
+    </g>
+    <g>
+      <rect x="480" y="230" width="135" height="88" rx="5" fill="#ffffff" stroke="#2563eb"/>
+      <rect x="480" y="230" width="135" height="30" fill="#fef3c7" stroke="#b45309"/>
+      <text x="548" y="250" text-anchor="middle" font-weight="700">Donor</text>
+      <text x="492" y="278">+ checkEligibility()</text><text x="492" y="300">+ bookSchedule()</text>
+    </g>
+
+    <g>
+      <rect x="700" y="75" width="220" height="150" rx="5" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+      <rect x="700" y="75" width="220" height="32" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+      <text x="810" y="96" text-anchor="middle" font-size="15" font-weight="700">BloodUnit</text>
+      <text x="715" y="127">+ serialNumber: string</text><text x="715" y="145">+ bloodType: string</text><text x="715" y="163">+ component: string</text>
+      <text x="715" y="181">+ expirationDate: date</text><text x="715" y="205">+ status: BloodUnitStatus</text>
+    </g>
+
+    <g>
+      <rect x="700" y="265" width="220" height="145" rx="5" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+      <rect x="700" y="265" width="220" height="32" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+      <text x="810" y="286" text-anchor="middle" font-size="15" font-weight="700">DonationRecord</text>
+      <text x="715" y="318">+ donationDate: date</text><text x="715" y="336">+ units: int</text><text x="715" y="354">+ bloodType: string</text>
+      <text x="715" y="372">+ approvalStatus: string</text><text x="715" y="398">+ approve() / reject(reason)</text>
+    </g>
+
+    <g>
+      <rect x="40" y="390" width="220" height="150" rx="5" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+      <rect x="40" y="390" width="220" height="32" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+      <text x="150" y="411" text-anchor="middle" font-size="15" font-weight="700">BloodRequest</text>
+      <text x="55" y="443">+ bloodType: string</text><text x="55" y="461">+ component: string</text><text x="55" y="479">+ units: int</text>
+      <text x="55" y="497">+ urgency: string</text><text x="55" y="521">+ status: RequestStatus</text>
+    </g>
+
+    <g>
+      <rect x="300" y="390" width="220" height="150" rx="5" fill="#ecfeff" stroke="#0891b2" stroke-width="2"/>
+      <rect x="300" y="390" width="220" height="32" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+      <text x="410" y="411" text-anchor="middle" font-size="15" font-weight="700">HospitalPatientRequest</text>
+      <text x="315" y="443">+ patientName: string</text><text x="315" y="461">+ bloodType: string</text><text x="315" y="479">+ component: string</text>
+      <text x="315" y="497">+ quantity: int</text><text x="315" y="521">+ municipality: string</text>
+    </g>
+
+    <g>
+      <rect x="560" y="450" width="220" height="140" rx="5" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+      <rect x="560" y="450" width="220" height="32" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+      <text x="670" y="471" text-anchor="middle" font-size="15" font-weight="700">HospitalBufferStock</text>
+      <text x="575" y="503">+ bloodType: string</text><text x="575" y="521">+ component: string</text><text x="575" y="539">+ bufferQuantity: int</text>
+    </g>
+
+    <g>
+      <rect x="820" y="450" width="220" height="150" rx="5" fill="#fff1f2" stroke="#e11d48" stroke-width="2"/>
+      <rect x="820" y="450" width="220" height="32" fill="#ffe4e6" stroke="#e11d48" stroke-width="2"/>
+      <text x="930" y="471" text-anchor="middle" font-size="15" font-weight="700">CriticalStockAlert</text>
+      <text x="835" y="503">+ currentStock: int</text><text x="835" y="521">+ bufferQuantity: int</text><text x="835" y="539">+ stockDeficit: int</text>
+      <text x="835" y="557">+ alertStatus: AlertStatus</text><text x="835" y="581">+ acknowledge() / resolve()</text>
+    </g>
+
+    <g>
+      <rect x="40" y="620" width="220" height="105" rx="5" fill="#fafafa" stroke="#475569" stroke-width="2"/>
+      <rect x="40" y="620" width="220" height="32" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+      <text x="150" y="641" text-anchor="middle" font-size="15" font-weight="700">BloodUsage</text>
+      <text x="55" y="673">+ unitsUsed: int</text><text x="55" y="691">+ dateTransfused: datetime</text><text x="55" y="709">+ remarks: string</text>
+    </g>
+
+    <g>
+      <rect x="300" y="620" width="220" height="105" rx="5" fill="#fafafa" stroke="#475569" stroke-width="2"/>
+      <rect x="300" y="620" width="220" height="32" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+      <text x="410" y="641" text-anchor="middle" font-size="15" font-weight="700">DonationSchedule</text>
+      <text x="315" y="673">+ title: string</text><text x="315" y="691">+ capacity: int</text><text x="315" y="709">+ status: ScheduleStatus</text>
+    </g>
+
+    <g>
+      <rect x="560" y="620" width="220" height="105" rx="5" fill="#fafafa" stroke="#475569" stroke-width="2"/>
+      <rect x="560" y="620" width="220" height="32" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+      <text x="670" y="641" text-anchor="middle" font-size="15" font-weight="700">DonationBooking</text>
+      <text x="575" y="673">+ status: BookingStatus</text><text x="575" y="691">+ bookedAt: datetime</text><text x="575" y="709">+ cancel()</text>
+    </g>
+
+    <g>
+      <rect x="820" y="620" width="220" height="105" rx="5" fill="#fafafa" stroke="#475569" stroke-width="2"/>
+      <rect x="820" y="620" width="220" height="32" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+      <text x="930" y="641" text-anchor="middle" font-size="15" font-weight="700">Notification</text>
+      <text x="835" y="673">+ recipientType: string</text><text x="835" y="691">+ title: string</text><text x="835" y="709">+ isRead: boolean</text>
+    </g>
+  </g>
+
+  <g stroke="#64748b" stroke-width="2" fill="none">
+    <line x1="135" y1="180" x2="98" y2="230"/><line x1="135" y1="180" x2="248" y2="230"/>
+    <line x1="135" y1="180" x2="398" y2="230"/><line x1="135" y1="180" x2="548" y2="230"/>
+    <line x1="248" y1="318" x2="700" y2="150"/><text x="462" y="207" stroke="none" fill="#475569" font-family="Arial" font-size="11">owns</text>
+    <line x1="248" y1="318" x2="700" y2="338"/><text x="457" y="335" stroke="none" fill="#475569" font-family="Arial" font-size="11">reviews</text>
+    <line x1="398" y1="318" x2="150" y2="390"/><text x="255" y="365" stroke="none" fill="#475569" font-family="Arial" font-size="11">submits</text>
+    <line x1="398" y1="318" x2="410" y2="390"/><text x="404" y="365" stroke="none" fill="#475569" font-family="Arial" font-size="11">creates</text>
+    <line x1="398" y1="318" x2="670" y2="450"/><text x="528" y="420" stroke="none" fill="#475569" font-family="Arial" font-size="11">configures</text>
+    <line x1="398" y1="318" x2="930" y2="450"/><text x="660" y="390" stroke="none" fill="#475569" font-family="Arial" font-size="11">receives</text>
+    <line x1="810" y1="225" x2="810" y2="265"/><text x="820" y="250" stroke="none" fill="#475569" font-family="Arial" font-size="11">approved bag</text>
+    <line x1="410" y1="620" x2="410" y2="540"/><text x="420" y="600" stroke="none" fill="#475569" font-family="Arial" font-size="11">schedules</text>
+    <line x1="410" y1="620" x2="560" y2="620"/><text x="485" y="610" stroke="none" fill="#475569" font-family="Arial" font-size="11">1-to-many</text>
+  </g>
+</svg>

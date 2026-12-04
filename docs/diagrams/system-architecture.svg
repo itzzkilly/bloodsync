@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="520" viewBox="0 0 980 520" role="img" aria-labelledby="title desc">
+  <title id="title">BloodSync system architecture</title>
+  <desc id="desc">Browser to PHP presentation and application layers, MySQL database, file storage, and Mailjet SMTP.</desc>
+  <rect width="980" height="520" fill="#ffffff"/>
+  <text x="490" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#0f172a">BloodSync System Architecture</text>
+
+  <rect x="45" y="95" width="180" height="330" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="135" y="125" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#1e3a8a">Client</text>
+  <rect x="70" y="170" width="130" height="68" rx="8" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="135" y="198" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Web Browser</text>
+  <text x="135" y="220" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#475569">HTML / CSS / JS</text>
+
+  <rect x="300" y="95" width="250" height="330" rx="12" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text x="425" y="125" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#9a3412">XAMPP / Apache Host</text>
+  <rect x="325" y="155" width="200" height="54" rx="8" fill="#ffffff" stroke="#fdba74"/>
+  <text x="425" y="188" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Apache Web Server</text>
+  <rect x="325" y="225" width="200" height="54" rx="8" fill="#ffffff" stroke="#fdba74"/>
+  <text x="425" y="258" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">PHP 8.2+ Application</text>
+  <rect x="325" y="295" width="200" height="54" rx="8" fill="#ffffff" stroke="#fdba74"/>
+  <text x="425" y="328" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Dashboard / Helpers</text>
+
+  <rect x="625" y="95" width="310" height="330" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+  <text x="780" y="125" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#166534">Services and Data</text>
+  <rect x="660" y="155" width="240" height="70" rx="8" fill="#ffffff" stroke="#86efac"/>
+  <text x="780" y="184" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">MySQL / MariaDB</text>
+  <text x="780" y="208" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#475569">bloodsync database</text>
+  <rect x="660" y="245" width="240" height="70" rx="8" fill="#ffffff" stroke="#86efac"/>
+  <text x="780" y="274" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Upload Storage</text>
+  <text x="780" y="298" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#475569">avatars / interview sheets</text>
+  <rect x="660" y="335" width="240" height="70" rx="8" fill="#ffffff" stroke="#86efac"/>
+  <text x="780" y="364" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Mailjet SMTP</text>
+  <text x="780" y="388" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#475569">password-reset email</text>
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <line x1="225" y1="204" x2="300" y2="204" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="263" y="194" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">HTTP</text>
+  <line x1="525" y1="182" x2="660" y2="182" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="592" y="172" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">PDO</text>
+  <line x1="525" y1="322" x2="660" y2="280" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="525" y1="322" x2="660" y2="370" stroke="#64748b" stroke-width="3" marker-end="url(#arrow)"/>
+</svg>

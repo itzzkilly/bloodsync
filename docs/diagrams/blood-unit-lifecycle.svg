@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-labelledby="title desc">
+  <title id="title">Blood unit lifecycle state diagram</title>
+  <desc id="desc">Available, Reserved, Shipped, Delivered, Transfused, Expired, and Disposed states.</desc>
+  <rect width="1120" height="520" fill="#ffffff"/>
+  <text x="560" y="38" text-anchor="middle" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#0f172a">Blood Unit Lifecycle</text>
+
+  <g font-family="Arial, sans-serif" font-size="14" text-anchor="middle">
+    <rect x="60" y="105" width="150" height="62" rx="31" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/>
+    <text x="135" y="142" font-size="16" font-weight="700" fill="#166534">Available</text>
+    <rect x="300" y="105" width="150" height="62" rx="31" fill="#fff7ed" stroke="#ea580c" stroke-width="3"/>
+    <text x="375" y="142" font-size="16" font-weight="700" fill="#9a3412">Reserved</text>
+    <rect x="540" y="105" width="150" height="62" rx="31" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+    <text x="615" y="142" font-size="16" font-weight="700" fill="#1d4ed8">Shipped</text>
+    <rect x="780" y="105" width="150" height="62" rx="31" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/>
+    <text x="855" y="142" font-size="16" font-weight="700" fill="#6d28d9">Delivered</text>
+    <rect x="920" y="290" width="150" height="62" rx="31" fill="#fee2e2" stroke="#dc2626" stroke-width="3"/>
+    <text x="995" y="327" font-size="16" font-weight="700" fill="#991b1b">Transfused</text>
+    <rect x="300" y="290" width="150" height="62" rx="31" fill="#f1f5f9" stroke="#475569" stroke-width="3"/>
+    <text x="375" y="327" font-size="16" font-weight="700" fill="#334155">Expired</text>
+    <rect x="540" y="290" width="150" height="62" rx="31" fill="#f1f5f9" stroke="#475569" stroke-width="3"/>
+    <text x="615" y="327" font-size="16" font-weight="700" fill="#334155">Disposed</text>
+  </g>
+
+  <g stroke="#64748b" stroke-width="3" fill="none" marker-end="url(#arrow)">
+    <defs>
+      <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+      </marker>
+    </defs>
+    <line x1="210" y1="136" x2="300" y2="136"/>
+    <line x1="450" y1="136" x2="540" y2="136"/>
+    <line x1="690" y1="136" x2="780" y2="136"/>
+    <line x1="855" y1="167" x2="995" y2="290"/>
+    <line x1="135" y1="167" x2="375" y2="290"/>
+    <line x1="375" y1="167" x2="375" y2="290"/>
+    <line x1="135" y1="167" x2="615" y2="290"/>
+    <line x1="375" y1="352" x2="540" y2="321"/>
+    <line x1="375" y1="105" x2="210" y2="105"/>
+  </g>
+
+  <g font-family="Arial, sans-serif" font-size="11" fill="#475569">
+    <text x="255" y="126">allocate</text><text x="495" y="126">ship</text><text x="735" y="126">confirm receipt</text>
+    <text x="150" y="226">expiration passed</text><text x="385" y="220">expire</text>
+    <text x="930" y="222">record transfusion</text><text x="600" y="95">cancel reservation</text>
+  </g>
+
+  <circle cx="30" cy="136" r="10" fill="#0f172a"/>
+  <line x1="40" y1="136" x2="60" y2="136" stroke="#0f172a" stroke-width="3" marker-end="url(#arrow)"/>
+</svg>
