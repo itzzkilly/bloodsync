@@ -611,8 +611,8 @@ require_once "../includes/header.php";
                             <?= $reg_date ?>
                         </td>
                         <td style="padding: 12px 16px;">
-                            <button type="button" class="donor-details-button" onclick="bsShowDonorDetailsFromButton(this)" style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;" data-donor='<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' data-eligibility='<?= htmlspecialchars($eligibility, ENT_QUOTES, 'UTF-8') ?>' data-nextdate='<?= htmlspecialchars($next_date ?: '', ENT_QUOTES, 'UTF-8') ?>' data-can-manage-donor="<?= $is_registered_chapter ? 'true' : 'false' ?>">
-                                View Details
+                            <button type="button" class="donor-details-button" onclick="<?= $is_registered_chapter ? 'bsEditDonorFromButton(this)' : 'bsShowDonorDetailsFromButton(this)' ?>" style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;" data-donor='<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' data-eligibility='<?= htmlspecialchars($eligibility, ENT_QUOTES, 'UTF-8') ?>' data-nextdate='<?= htmlspecialchars($next_date ?: '', ENT_QUOTES, 'UTF-8') ?>' data-can-manage-donor="<?= $is_registered_chapter ? 'true' : 'false' ?>">
+                                <?= $is_registered_chapter ? 'Edit' : 'View Details' ?>
                             </button>
                         </td>
                     </tr>
@@ -830,6 +830,10 @@ function bsShowDonorDetailsFromButton(button) {
         button.dataset.nextdate,
         button.dataset.canManageDonor === 'true'
     );
+}
+function bsEditDonorFromButton(button) {
+    bsShowDonorDetailsFromButton(button);
+    bsOpenDonorEdit();
 }
 function bsOpenDonorEdit() {
     if (!bsCurrentDonorForEdit) {
