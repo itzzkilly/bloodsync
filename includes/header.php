@@ -73,8 +73,9 @@ try {
     $unread_count = 0;
 }
 
-// Show hospital critical-stock status directly in the header.
+// Show role-specific critical-stock status directly in the header.
 $header_stock_status = null;
+$header_chapter_stock_status = null;
 try {
     bloodsync_ensure_critical_stock_schema($pdo);
 
@@ -121,6 +122,35 @@ try {
                 'suffix' => 'critical',
                 'link' => $base_path . 'dashboards/critical_stock_alerts.php'
             ];
+
+            try {
+                $blood_types = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+                $blood_counts = array_fill_keys($blood_types, 0);
+                $stock_stmt = $pdo->prepare("
+                    SELECT blood_type, COUNT(*) AS total
+                    FROM blood_units
+                    WHERE chapter_id = ?
+                      AND status = 'Available'
+                      AND expiration_date IS NOT NULL
+                      AND expiration_date >= CURDATE()
+                    GROUP BY blood_type
+                ");
+                $stock_stmt->execute([$header_chapter_id]);
+                foreach ($stock_stmt->fetchAll(PDO::FETCH_ASSOC) as $stock_row) {
+                    if (array_key_exists($stock_row['blood_type'], $blood_counts)) {
+                        $blood_counts[$stock_row['blood_type']] = (int)$stock_row['total'];
+                    }
+                }
+
+                $header_chapter_stock_status = [
+                    'count' => count(array_filter($blood_counts, function ($units) {
+                        return $units < 10;
+                    })),
+                    'link' => $base_path . 'dashboards/guimaras.php#chapter-stock'
+                ];
+            } catch (PDOException $e) {
+                error_log('Header chapter critical stock status failed: ' . $e->getMessage());
+            }
         }
     }
 } catch (Throwable $e) {
@@ -217,12 +247,39 @@ $sidebar_role_label = $role_labels[$user_role] ?? 'BloodSync User';
                    aria-label="<?php echo htmlspecialchars($header_stock_text); ?>"
                    title="View critical stock status"
                    style="display:flex; align-items:center; gap:7px; min-height:32px; padding:6px 10px; border-radius:999px; text-decoration:none; border:1px solid <?php echo $header_stock_is_critical ? '#fecaca' : '#bbf7d0'; ?>; background:<?php echo $header_stock_is_critical ? '#fef2f2' : '#f0fdf4'; ?>; color:<?php echo $header_stock_is_critical ? '#991b1b' : '#166534'; ?>; font-size:11px; font-weight:800; white-space:nowrap;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                        <path d="M12 3 2 21h20L12 3Z"></path>
-                        <path d="M12 9v4"></path>
-                        <path d="M12 17h.01"></path>
-                    </svg>
+                    <?php if ($user_role === 'chapter'): ?>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 21h18"></path>
+                            <path d="M5 21V7l8-4v18"></path>
+                            <path d="M19 21V11l-6-4"></path>
+                            <path d="M9 9v.01M9 12v.01M9 15v.01M14 12v.01M14 15v.01"></path>
+                        </svg>
+                    <?php else: ?>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path d="M12 3 2 21h20L12 3Z"></path>
+                            <path d="M12 9v4"></path>
+                            <path d="M12 17h.01"></path>
+                        </svg>
+                    <?php endif; ?>
                     <?php echo htmlspecialchars($header_stock_text); ?>
+                </a>
+            <?php endif; ?>
+            <?php if ($header_chapter_stock_status): ?>
+                <?php
+                    $header_chapter_stock_is_critical = $header_chapter_stock_status['count'] > 0;
+                    $header_chapter_stock_text = $header_chapter_stock_is_critical
+                        ? $header_chapter_stock_status['count'] . ' blood type' . ($header_chapter_stock_status['count'] === 1 ? '' : 's') . ' critical'
+                        : 'No critical chapter stock';
+                ?>
+                <a href="<?php echo htmlspecialchars($header_chapter_stock_status['link']); ?>"
+                   aria-label="<?php echo htmlspecialchars($header_chapter_stock_text); ?>"
+                   title="View chapter critical stock level"
+                   style="display:flex; align-items:center; gap:7px; min-height:32px; padding:6px 10px; border-radius:999px; text-decoration:none; border:1px solid <?php echo $header_chapter_stock_is_critical ? '#fecaca' : '#bbf7d0'; ?>; background:<?php echo $header_chapter_stock_is_critical ? '#fef2f2' : '#f0fdf4'; ?>; color:<?php echo $header_chapter_stock_is_critical ? '#991b1b' : '#166534'; ?>; font-size:11px; font-weight:800; white-space:nowrap;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3.5s-6.5 7.2-6.5 11.2a6.5 6.5 0 0 0 13 0C18.5 10.7 12 3.5 12 3.5Z"></path>
+                        <path d="M9 15.5a3.2 3.2 0 0 0 3.2 3.2"></path>
+                    </svg>
+                    <?php echo htmlspecialchars($header_chapter_stock_text); ?>
                 </a>
             <?php endif; ?>
 

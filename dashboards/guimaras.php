@@ -252,7 +252,7 @@ include_once "../includes/header.php";
     </div>
 
     <!-- BLOOD GROUP AVAILABILITY -->
-    <div style="margin-bottom: 30px;">
+    <div id="chapter-stock" style="margin-bottom: 30px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
             <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0f172a;">Blood Inventory Status by Type</h3>
             <span style="font-size: 12px; color: #64748b;">Live Aggregated Units</span>
