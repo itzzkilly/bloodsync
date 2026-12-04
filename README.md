@@ -509,6 +509,353 @@ flowchart LR
 - Application/business logic: session checks, role routing, validation, transactions, serial generation, expiration, notifications, stock reconciliation.
 - Data: normalized relational tables in `bloodsync`; uploads in `uploads/`; geographic JSON assets in `address/`.
 
+### UML Use-Case Diagram
+
+```mermaid
+flowchart LR
+    PRA((PRC Administrator))
+    CH((Red Cross Chapter))
+    HO((Hospital))
+    DO((Donor))
+    SYS[(BloodSync System)]
+
+    PRA --> U1[Manage chapter accounts]
+    PRA --> U2[Verify and reset chapter passwords]
+    PRA --> U3[Manage chapter locations]
+
+    CH --> U4[Manage serialized inventory]
+    CH --> U5[Configure serial and expiry settings]
+    CH --> U6[Manage donors and donation records]
+    CH --> U7[Approve or reject donations]
+    CH --> U8[Approve, reject, and ship requisitions]
+    CH --> U9[Schedule donation drives]
+    CH --> U10[Manage partner hospitals]
+    CH --> U11[Process inter-chapter requests]
+    CH --> U12[Acknowledge critical-stock alerts]
+    CH --> U13[Generate chapter reports]
+
+    HO --> U14[Submit blood requisitions]
+    HO --> U15[Confirm blood delivery]
+    HO --> U16[Create patient blood requests]
+    HO --> U17[Record transfusions]
+    HO --> U18[Configure buffer stock]
+    HO --> U19[Generate hospital reports]
+    HO --> U20[Maintain hospital profile]
+
+    DO --> U21[View eligibility and next eligible date]
+    DO --> U22[View donation history]
+    DO --> U23[View donation drives]
+    DO --> U24[Book or cancel a drive slot]
+    DO --> U25[Maintain donor profile]
+
+    U1 --> SYS
+    U2 --> SYS
+    U3 --> SYS
+    U4 --> SYS
+    U5 --> SYS
+    U6 --> SYS
+    U7 --> SYS
+    U8 --> SYS
+    U9 --> SYS
+    U10 --> SYS
+    U11 --> SYS
+    U12 --> SYS
+    U13 --> SYS
+    U14 --> SYS
+    U15 --> SYS
+    U16 --> SYS
+    U17 --> SYS
+    U18 --> SYS
+    U19 --> SYS
+    U20 --> SYS
+    U21 --> SYS
+    U22 --> SYS
+    U23 --> SYS
+    U24 --> SYS
+    U25 --> SYS
+```
+
+Use-case relationships implemented in the source include donor booking schedule capacity/duplicate checks, chapter approval of hospital or inter-chapter requests, hospital delivery/transfusion confirmation, and chapter acknowledgement of stock alerts.
+
+### UML Class Diagram
+
+```mermaid
+classDiagram
+    class Account {
+        <<abstract>>
+        +int id
+        +string username
+        +string password
+        +boolean passwordResetRequired
+        +string profilePic
+    }
+
+    class PRCAdministrator {
+        +string email
+        +manageChapters()
+        +verifyChapterPassword()
+    }
+
+    class Chapter {
+        +string chapterName
+        +string email
+        +string locationType
+        +string locationName
+        +string regionCode
+        +string provinceCode
+        +manageInventory()
+        +reviewDonation()
+        +processRequest()
+    }
+
+    class Hospital {
+        +string hospitalName
+        +string location
+        +submitRequisition()
+        +confirmDelivery()
+        +recordTransfusion()
+        +configureBufferStock()
+    }
+
+    class Donor {
+        +string fullName
+        +date birthdate
+        +string bloodType
+        +string status
+        +checkEligibility()
+        +bookDonationDrive()
+    }
+
+    class BloodUnit {
+        +int id
+        +string serialNumber
+        +string bloodType
+        +string component
+        +date collectionDate
+        +date expirationDate
+        +BloodUnitStatus status
+        +logStatus()
+    }
+
+    class DonationRecord {
+        +int id
+        +date donationDate
+        +int units
+        +string approvalStatus
+        +string component
+        +approve()
+        +reject(reason)
+    }
+
+    class BloodRequest {
+        +int id
+        +string bloodType
+        +string component
+        +int units
+        +string urgency
+        +RequestStatus status
+        +approveUnits()
+        +reject()
+        +ship()
+    }
+
+    class BloodRequestUnit {
+        +int quantity
+        +date collectionDate
+        +date expirationDate
+        +string remarks
+    }
+
+    class HospitalPatientRequest {
+        +string patientName
+        +string patientNumber
+        +string bloodType
+        +string component
+        +int quantity
+        +string municipality
+        +recordTransfusion()
+    }
+
+    class BloodUsage {
+        +int unitsUsed
+        +datetime dateTransfused
+        +string administeredBy
+        +string remarks
+    }
+
+    class HospitalBufferStock {
+        +string bloodType
+        +string component
+        +int bufferQuantity
+    }
+
+    class CriticalStockAlert {
+        +int currentStock
+        +int bufferQuantity
+        +int stockDeficit
+        +AlertStatus alertStatus
+        +acknowledge()
+        +resolve()
+    }
+
+    class DonationSchedule {
+        +string title
+        +datetime startsAt
+        +datetime endsAt
+        +int capacity
+        +ScheduleStatus status
+    }
+
+    class DonationScheduleBooking {
+        +BookingStatus status
+        +datetime bookedAt
+        +cancel()
+    }
+
+    class Notification {
+        +string recipientType
+        +string recipientUsername
+        +string title
+        +string message
+        +boolean isRead
+    }
+
+    Account <|-- PRCAdministrator
+    Account <|-- Chapter
+    Account <|-- Hospital
+    Account <|-- Donor
+    Chapter "1" --> "0..*" Hospital : affiliates
+    Chapter "1" --> "0..*" Donor : manages
+    Chapter "1" --> "0..*" BloodUnit : owns
+    Chapter "1" --> "0..*" DonationRecord : reviews
+    Chapter "1" --> "0..*" DonationSchedule : publishes
+    Hospital "1" --> "0..*" BloodRequest : submits
+    Hospital "1" --> "0..*" HospitalPatientRequest : creates
+    Hospital "1" --> "0..*" HospitalBufferStock : configures
+    Hospital "1" --> "0..*" CriticalStockAlert : receives
+    Hospital "1" --> "0..*" BloodUsage : records
+    Donor "1" --> "0..*" DonationRecord : performs
+    Donor "1" --> "0..*" DonationScheduleBooking : creates
+    DonationRecord "1" --> "1..*" BloodUnit : creates approved units
+    BloodRequest "1" --> "0..*" BloodRequestUnit : allocates
+    BloodRequestUnit "0..*" --> "0..1" BloodUnit : references
+    HospitalPatientRequest "1" --> "0..*" BloodUsage : has
+    BloodUnit "0..1" --> "0..1" BloodUsage : is transfused by
+    BloodUnit "0..*" --> "1" Chapter : belongs to
+    DonationSchedule "1" --> "0..*" DonationScheduleBooking : contains
+    Chapter "1" --> "0..*" CriticalStockAlert : is notified for
+    Notification "0..*" --> "1" Account : can target
+```
+
+### Blood Unit Lifecycle State Diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available : Donation approved or unit manually added
+    Available --> Reserved : Allocated to requisition
+    Available --> Expired : Expiration date passed
+    Available --> Disposed : Chapter disposes unit
+    Reserved --> Shipped : Chapter ships allocated unit
+    Reserved --> Available : Reservation canceled or corrected
+    Shipped --> Delivered : Hospital confirms receipt
+    Delivered --> Transfused : Hospital records matching transfusion
+    Expired --> Disposed : Chapter disposes expired unit
+    Delivered --> [*]
+    Transfused --> [*]
+    Disposed --> [*]
+```
+
+### Hospital Requisition State Diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending : Hospital submits request
+    Pending --> PartiallyApproved : Some units approved
+    Pending --> Approved : All units approved
+    Pending --> Rejected : Chapter rejects pending request
+    PartiallyApproved --> Approved : Remaining units approved
+    PartiallyApproved --> Shipped : Approved units shipped
+    Approved --> Shipped : Reserved units shipped
+    Shipped --> Delivered : Hospital confirms receipt
+    Delivered --> Transfused : Units used for patient transfusion
+    Transfused --> Fulfilled : Remaining quantity and process completed
+    Rejected --> [*]
+    Fulfilled --> [*]
+```
+
+### Activity Diagram: Donation Approval and Inventory Integration
+
+```mermaid
+flowchart TD
+    A[Chapter logs donation] --> B[Generate unique serial numbers]
+    B --> C[Save Pending Approval record]
+    C --> D[Chapter reviews donation]
+    D --> E{Approve or reject?}
+    E -->|Reject| F[Require rejection reason]
+    F --> G[Save Rejected status and history]
+    G --> H[Notify chapter workflow]
+    E -->|Approve| I[Validate collection date and expiration]
+    I --> J{Donation expired or invalid?}
+    J -->|Yes| K[Block approval]
+    J -->|No| L[Lock donation record]
+    L --> M[Create one Blood Unit per bag]
+    M --> N[Link unit serials to donation]
+    N --> O[Set donation to Approved]
+    O --> P[Write approval history and status log]
+    P --> Q[Update donor eligibility]
+```
+
+### Deployment Diagram
+
+```mermaid
+flowchart TB
+    subgraph Client["User Workstations / Mobile Browsers"]
+        B[Modern Web Browser]
+    end
+
+    subgraph Server["XAMPP / Apache Host"]
+        W[Apache Web Server]
+        P[PHP 8.2+ Runtime]
+        A[BloodSync PHP Application]
+        H[Includes and Dashboard Modules]
+        J[Critical Stock CLI Job]
+        U[Avatar and Interview Upload Storage]
+    end
+
+    subgraph Database["Database Server"]
+        M[(MySQL or MariaDB)]
+    end
+
+    subgraph External["External Service"]
+        MJ[Mailjet SMTP]
+    end
+
+    B -->|HTTP / HTTPS| W
+    W --> P
+    P --> A
+    A --> H
+    H --> M
+    J --> M
+    A --> U
+    A -->|SMTP password reset| MJ
+```
+
+### Information Flow Diagram
+
+```mermaid
+flowchart LR
+    PRA[PRC Administrator] -->|Chapter account/location data| CHAPTERDB[(BloodSync Database)]
+    CHAPTER[Chapter] -->|Donation, inventory, serial, request decisions| CHAPTERDB
+    CHAPTERDB -->|Inventory, requests, notifications, reports| CHAPTER
+    DONOR[Donor] -->|Profile and schedule booking| CHAPTERDB
+    CHAPTERDB -->|Eligibility, drives, urgent appeals| DONOR
+    HOSPITAL[Hospital] -->|Requisition, patient request, buffer stock| CHAPTERDB
+    CHAPTERDB -->|Approval, shipment, delivery, alerts, inventory, reports| HOSPITAL
+    MONITOR[CLI Critical-Stock Monitor] -->|Read stock and buffers| CHAPTERDB
+    CHAPTERDB -->|Critical and resolved alert records| MONITOR
+    CHAPTERDB -->|Reset email data| SMTP[Mailjet SMTP]
+```
+
 ### Database access
 
 `config/db.php` sets `Asia/Manila`, creates a PDO connection, and sets MySQL session time zone to `+08:00`. Private database credentials may be supplied through environment variables or private outside-web-root files.
