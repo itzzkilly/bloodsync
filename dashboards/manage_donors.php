@@ -616,6 +616,9 @@ require_once "../includes/header.php";
                                     Edit
                                 </button>
                             <?php endif; ?>
+                            <a href="donation_approvals.php?donor_id=<?= (int)$d['id'] ?>#donationRecords" style="display:inline-block; background:#64748b; color:#fff; text-decoration:none; padding:6px 8px; border-radius:5px; font-size:11px; font-weight:700; white-space:nowrap;">
+                                History
+                            </a>
                         </td>
                     </tr>
                 <?php endforeach; endif; ?>

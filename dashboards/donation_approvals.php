@@ -194,6 +194,15 @@ if (!in_array($status_filter, $valid_statuses, true) && $status_filter !== 'all'
     $status_filter = 'all';
 }
 $search_name = isset($_GET['donor']) && is_string($_GET['donor']) ? trim($_GET['donor']) : '';
+$donor_id_filter = null;
+if (array_key_exists('donor_id', $_GET)) {
+    $donor_id_filter = is_string($_GET['donor_id'])
+        ? filter_var($_GET['donor_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        : false;
+    if ($donor_id_filter === false) {
+        $donor_id_filter = 0;
+    }
+}
 $blood_type_filter = isset($_GET['blood_type']) && is_string($_GET['blood_type']) ? $_GET['blood_type'] : '';
 if (!in_array($blood_type_filter, ['A+','A-','B+','B-','AB+','AB-','O+','O-'], true)) {
     $blood_type_filter = '';
@@ -214,6 +223,10 @@ if ($search_name !== '') {
     $search_pattern = '%' . $search_name . '%';
     $filter_params[] = $search_pattern;
     $filter_params[] = $search_pattern;
+}
+if ($donor_id_filter !== null) {
+    $filters[] = 'dr.donor_id = ?';
+    $filter_params[] = $donor_id_filter;
 }
 if ($blood_type_filter !== '') {
     $filters[] = 'dr.blood_type = ?';
@@ -477,6 +490,9 @@ include_once "../includes/header.php";
     <?php endif; ?>
 
     <form method="GET" style="display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:14px; background:#fff; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:14px;">
+        <?php if ($donor_id_filter !== null): ?>
+            <input type="hidden" name="donor_id" value="<?= (int)$donor_id_filter ?>">
+        <?php endif; ?>
         <div style="flex:1; min-width:180px;">
             <label for="donorFilter" style="display:block; margin-bottom:4px; font-size:11px; font-weight:700; color:#475569;">Donor Name</label>
             <input id="donorFilter" type="search" name="donor" value="<?= htmlspecialchars($search_name) ?>" placeholder="Search donor or PRC number" style="width:100%; box-sizing:border-box; padding:8px; border:1px solid #cbd5e1; border-radius:5px;">
@@ -507,7 +523,7 @@ include_once "../includes/header.php";
         <a href="donation_approvals.php" style="background:#f1f5f9; color:#334155; text-decoration:none; border:1px solid #cbd5e1; border-radius:5px; padding:8px 12px; font-size:12px; font-weight:700;">Reset</a>
     </form>
 
-    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto;">
+    <div id="donationRecords" style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto;">
         <table style="width:100%; min-width:1250px; border-collapse:collapse; text-align:left; font-size:12px;">
             <thead><tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; text-transform:uppercase; font-size:10px;">
                 <th style="padding:10px;">Donation ID</th><th style="padding:10px;">Donor ID / Name</th><th style="padding:10px;">Blood Type</th><th style="padding:10px;">Component</th><th style="padding:10px;">Blood Bag Serial Number(s)</th><th style="padding:10px;">Collection</th><th style="padding:10px;">Expiration</th><th style="padding:10px;">Units</th><th style="padding:10px;">Donation Location</th><th style="padding:10px;">Date Recorded</th><th style="padding:10px;">Status</th><th style="padding:10px;">Action</th>
