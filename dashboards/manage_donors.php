@@ -576,7 +576,9 @@ require_once "../includes/header.php";
                 ?>
                     <tr class="donor-record-row" data-eligibility="<?= $eligibility === 'Eligible' ? 'eligible' : 'ineligible' ?>" data-blood-type="<?= htmlspecialchars($d['blood_type'] ?? '', ENT_QUOTES, 'UTF-8') ?>" style="border-bottom: 1px solid #f1f5f9;">
                         <td style="padding: 12px 16px; font-weight: 700; color: #0f172a;">
-                            <?= htmlspecialchars($d['full_name']) ?>
+                            <button type="button" onclick="bsShowDonorDetailsFromButton(this.closest('tr').querySelector('.donor-details-button'))" style="border:0; background:none; padding:0; color:inherit; font:inherit; text-align:left; cursor:pointer;">
+                                <?= htmlspecialchars($d['full_name']) ?>
+                            </button>
                         </td>
                         <td style="padding: 12px 16px; color: #475569;">
                             <?= !empty($d['username']) ? htmlspecialchars($d['username']) : '—' ?>
@@ -609,7 +611,7 @@ require_once "../includes/header.php";
                             <?= $reg_date ?>
                         </td>
                         <td style="padding: 12px 16px;">
-                            <button type="button" onclick='bsShowDonorDetails(<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= json_encode($eligibility) ?>, <?= json_encode($next_date) ?>, <?= $is_registered_chapter ? 'true' : 'false' ?>)' style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;" data-donor='<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' data-eligibility='<?= htmlspecialchars($eligibility, ENT_QUOTES, 'UTF-8') ?>' data-nextdate='<?= htmlspecialchars($next_date ?: '', ENT_QUOTES, 'UTF-8') ?>'>
+                            <button type="button" class="donor-details-button" onclick="bsShowDonorDetailsFromButton(this)" style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;" data-donor='<?= json_encode($donor_payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>' data-eligibility='<?= htmlspecialchars($eligibility, ENT_QUOTES, 'UTF-8') ?>' data-nextdate='<?= htmlspecialchars($next_date ?: '', ENT_QUOTES, 'UTF-8') ?>' data-can-manage-donor="<?= $is_registered_chapter ? 'true' : 'false' ?>">
                                 View Details
                             </button>
                         </td>
@@ -821,6 +823,14 @@ function closeDonorPasswordVerification() {
     document.getElementById('donorPasswordVerificationForm').style.display = 'flex';
 }
 var bsCurrentDonorForEdit = null;
+function bsShowDonorDetailsFromButton(button) {
+    bsShowDonorDetails(
+        JSON.parse(button.dataset.donor),
+        button.dataset.eligibility,
+        button.dataset.nextdate,
+        button.dataset.canManageDonor === 'true'
+    );
+}
 function bsOpenDonorEdit() {
     if (!bsCurrentDonorForEdit) {
         return;
