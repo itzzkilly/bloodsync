@@ -650,11 +650,6 @@ require_once "../includes/header.php";
         <div id="donorEditAction" style="margin-top:20px; display:none; justify-content:flex-end;">
             <button type="button" onclick="bsOpenDonorEdit()" style="background:#8b0000; color:#fff; border:none; padding:10px 18px; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer;">Edit Donor Information</button>
         </div>
-        <div id="donorPasswordManagementAction" style="margin-top:20px; display:none; justify-content:flex-end;">
-            <button type="button" onclick="openDonorPasswordVerification()" style="background:#8b0000; color:#fff; border:none; padding:10px 18px; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer;">
-                View or Change Password
-            </button>
-        </div>
     </div>
 </div>
 
@@ -706,16 +701,19 @@ require_once "../includes/header.php";
             <div class="form-grid-2">
                 <div class="form-group"><label>ID NUMBER</label><input name="id_number" id="editDonorIdNumber" maxlength="100"></div>
             </div>
-            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
-                <button type="button" onclick="document.getElementById('donorEditModal').style.display='none'" style="background:#f1f5f9; color:#475569; border:0; padding:10px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Cancel</button>
-                <button type="submit" style="background:#8b0000; color:#fff; border:0; padding:10px 18px; border-radius:6px; font-weight:700; cursor:pointer;">Save Donor Information</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px;">
+                <button type="button" onclick="openDonorPasswordVerification()" style="background:#8b0000; color:#fff; border:0; padding:10px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Change Password</button>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" onclick="document.getElementById('donorEditModal').style.display='none'" style="background:#f1f5f9; color:#475569; border:0; padding:10px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Cancel</button>
+                    <button type="submit" style="background:#8b0000; color:#fff; border:0; padding:10px 18px; border-radius:6px; font-weight:700; cursor:pointer;">Save Donor Information</button>
+                </div>
             </div>
         </form>
     </div>
 </div>
 
 <!-- Modal: Password Verification & Management -->
-<div id="donorPasswordVerificationModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.4); backdrop-filter:blur(2px); z-index:1100; align-items:center; justify-content:center;">
+<div id="donorPasswordVerificationModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.4); backdrop-filter:blur(2px); z-index:1300; align-items:center; justify-content:center;">
     <div style="background:#fff; border-radius:8px; width:95%; max-width:520px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1); position:relative;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
             <h3 style="margin:0; font-size:18px; font-weight:800; color:#0f172a;">Password Management</h3>
@@ -918,7 +916,6 @@ function bsShowDonorDetails(donor, eligibility, nextDate, canManageDonor) {
     var historyToggle = document.getElementById('donorHistoryToggle');
     historyToggle.style.display = 'inline-block';
     historyToggle.textContent = 'View Donation History';
-    document.getElementById('donorPasswordManagementAction').style.display = canManageDonor ? 'flex' : 'none';
     document.getElementById('donorEditAction').style.display = canManageDonor ? 'flex' : 'none';
     bsCurrentDonorForEdit = canManageDonor ? donor : null;
     var donorPasswordInput = document.getElementById('donorPasswordId');
