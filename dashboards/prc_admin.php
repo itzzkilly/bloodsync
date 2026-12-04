@@ -231,7 +231,8 @@ include_once "../includes/header.php";
     </div>
 
     <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
-        <table style="width:100%; border-collapse:collapse;">
+        <div style="max-height:60vh; max-height:min(60vh, 600px); overflow:auto; overscroll-behavior:contain;">
+        <table style="width:100%; min-width:1100px; border-collapse:collapse;">
             <thead><tr style="background:#f8fafc; text-align:left;"><th style="padding:12px;">Chapter</th><th style="padding:12px;">Username</th><th style="padding:12px;">Province or City</th><th style="padding:12px;">Email</th><th style="padding:12px;">Contact</th><th style="padding:12px;">Actions</th></tr></thead>
             <tbody>
             <?php foreach ($chapters as $chapter): ?>
@@ -254,6 +255,7 @@ include_once "../includes/header.php";
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     </div>
 
     <div id="chapterDetailsModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:1200; align-items:center; justify-content:center; padding:20px;">
