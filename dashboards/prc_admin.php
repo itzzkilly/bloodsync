@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'citymun_code' => trim($_POST['citymun_code'] ?? ''),
                 'barangay_code' => trim($_POST['barangay_code'] ?? ''),
             ];
-            $chapter_location_type = $_POST['location_type'] ?? '';
+            $chapter_location_type = $address_codes['citymun_code'] !== '' ? 'City' : 'Province';
             $chapter_address = trim($_POST['address'] ?? '');
             $addressValidation = bloodsync_validate_chapter_location($chapter_location_type, $address_codes);
 
@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'citymun_code' => trim($_POST['citymun_code'] ?? ''),
                 'barangay_code' => trim($_POST['barangay_code'] ?? ''),
             ];
-            $chapter_location_type = $_POST['location_type'] ?? '';
+            $chapter_location_type = $address_codes['citymun_code'] !== '' ? 'City' : 'Province';
             $chapter_address = trim($_POST['address'] ?? '');
             $chapter_password = $_POST['password'] ?? '';
             $addressValidation = bloodsync_validate_chapter_location($chapter_location_type, $address_codes);
@@ -217,10 +217,9 @@ include_once "../includes/header.php";
             <div><label>Login Username</label><input name="chapter_username" required pattern="[a-zA-Z0-9._-]{3,50}" value="<?php echo htmlspecialchars($edit_chapter['username'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Email</label><input type="email" name="chapter_email" required value="<?php echo htmlspecialchars($edit_chapter['email'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Contact Number</label><input name="contact_number" value="<?php echo htmlspecialchars($edit_chapter['contact_number'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
-            <div><label>Location Type</label><select name="location_type" required style="width:100%;box-sizing:border-box;padding:8px;"><option value="">— Select —</option><option value="Province" <?php echo (($edit_chapter['location_type'] ?? '') === 'Province') ? 'selected' : ''; ?>>Province</option><option value="City" <?php echo (($edit_chapter['location_type'] ?? '') === 'City') ? 'selected' : ''; ?>>City</option></select></div>
             <div><label>Region</label><select id="chapterRegion" name="region_code" required style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Loading regions...</option></select></div>
             <div><label>Province</label><select id="chapterProvince" name="province_code" required disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Region First</option></select></div>
-            <div><label>City/Municipality</label><select id="chapterCityMun" name="citymun_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Province First</option></select></div>
+            <div><label>City/Municipality (optional)</label><select id="chapterCityMun" name="citymun_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Province First</option></select></div>
             <div><label>Barangay</label><select id="chapterBarangay" name="barangay_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select City/Municipality First</option></select></div>
             <div><label>Address</label><input name="address" value="<?php echo htmlspecialchars($edit_chapter['address'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label><?php echo $edit_chapter ? 'New Password (optional)' : 'Password'; ?></label><input type="password" name="password" <?php echo $edit_chapter ? '' : 'required'; ?> minlength="8" style="width:100%; box-sizing:border-box; padding:8px;"></div>
