@@ -220,7 +220,7 @@ include_once "../includes/header.php";
             <div><label>Contact Number</label><input name="contact_number" value="<?php echo htmlspecialchars($edit_chapter['contact_number'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div><label>Region</label><select id="chapterRegion" name="region_code" required style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Loading regions...</option></select></div>
             <div><label>Province</label><select id="chapterProvince" name="province_code" required disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Region First</option></select></div>
-            <div><label>City/Municipality (optional)</label><select id="chapterCityMun" name="citymun_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Province First</option></select></div>
+            <div><label>City/Municipality</label><select id="chapterCityMun" name="citymun_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select Province First</option></select></div>
             <div><label>Barangay</label><select id="chapterBarangay" name="barangay_code" disabled style="width:100%; box-sizing:border-box; padding:8px;"><option value="">Select City/Municipality First</option></select></div>
             <div><label>Address</label><input name="address" value="<?php echo htmlspecialchars($edit_chapter['address'] ?? ''); ?>" style="width:100%; box-sizing:border-box; padding:8px;"></div>
             <div>

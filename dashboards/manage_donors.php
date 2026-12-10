@@ -612,8 +612,8 @@ require_once "../includes/header.php";
                         </td>
                         <td style="padding: 12px 16px;">
                             <?php if ($is_registered_chapter): ?>
-                                <button type="button" onclick="bsEditDonorFromButton(this.closest('tr').querySelector('.donor-name-details-button'))" style="background:#334155; color:#fff; border:none; padding:6px 10px; border-radius:5px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                                    Edit
+                                <button type="button" aria-label="Edit donor" title="Edit donor" onclick="bsEditDonorFromButton(this.closest('tr').querySelector('.donor-name-details-button'))" style="background:#334155; color:#fff; border:none; padding:6px 8px; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+                                    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.5 2.5a1.4 1.4 0 0 1 2 2L5 13l-3 1 1-3 8.5-8.5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                 </button>
                             <?php endif; ?>
                             <a href="donation_approvals.php?donor_id=<?= (int)$d['id'] ?>#donationRecords" style="display:inline-block; background:#64748b; color:#fff; text-decoration:none; padding:6px 8px; border-radius:5px; font-size:11px; font-weight:700; white-space:nowrap;">
